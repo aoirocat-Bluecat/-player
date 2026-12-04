@@ -353,13 +353,31 @@
   }
   .search-btn:active { transform: scale(0.95); }
 
+  .quick-add-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .url-add-only-btn {
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 9px 8px;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    border-radius: 11px; color: #7dd3fc;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .url-add-only-btn:active { background: rgba(56, 189, 248, 0.28); transform: scale(0.97); }
+
   .local-upload-bar {
-    display: flex; align-items: center; justify-content: center; gap: 6px;
-    width: 100%; padding: 9px 12px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    padding: 9px 8px;
     background: rgba(16, 185, 129, 0.14);
     border: 1.5px dashed rgba(16, 185, 129, 0.55);
     border-radius: 11px; color: #6ee7b7;
-    font-size: 12px; font-weight: 800; cursor: pointer;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+    text-align: center;
     transition: background 0.15s;
   }
   .local-upload-bar:active, .local-upload-bar.dragover {
@@ -383,17 +401,26 @@
   .res-item {
     display: flex; align-items: center; gap: 8px;
     background: rgba(30, 41, 59, 0.78); padding: 7px 8px;
-    border-radius: 9px; cursor: pointer;
+    border-radius: 9px;
   }
-  .res-item:active { background: rgba(56, 189, 248, 0.25); }
-  .res-thumb { width: 48px; height: 34px; border-radius: 5px; object-fit: cover; background: #1e293b; flex-shrink: 0; }
+  .res-thumb { width: 44px; height: 32px; border-radius: 5px; object-fit: cover; background: #1e293b; flex-shrink: 0; }
   .res-info { flex: 1; min-width: 0; }
   .res-name { font-size: 12px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .res-sub { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .res-add-btn {
+  .res-actions { display: flex; gap: 4px; flex-shrink: 0; }
+  .res-queue-btn {
     background: #10b981; color: #052e16; border: none;
-    border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+    border-radius: 7px; padding: 6px 8px; font-size: 11px; font-weight: 900; cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
   }
+  .res-queue-btn:active { transform: scale(0.93); }
+  .res-queue-btn.added { background: #334155; color: #94a3b8; }
+  .res-play-btn {
+    background: #38bdf8; color: #082f49; border: none;
+    border-radius: 7px; padding: 6px 8px; font-size: 11px; font-weight: 900; cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .res-play-btn:active { transform: scale(0.93); }
 
   .fallback-link-box {
     background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4);
@@ -725,13 +752,16 @@
 
     <form class="search-form" id="search-form">
       <input type="text" class="search-input" id="search-input" placeholder="YouTube曲名検索 または URLを貼付" autocomplete="off">
-      <button type="submit" class="search-btn" id="search-submit">検索 / 追加</button>
+      <button type="submit" class="search-btn" id="search-submit">🔍 検索</button>
     </form>
 
-    <label class="local-upload-bar" id="local-drop-zone">
-      <span>📁 端末の音楽ファイルを追加（MP3 / M4A / WAV / FLAC）</span>
-      <input type="file" id="local-file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden>
-    </label>
+    <div class="quick-add-row">
+      <button type="button" class="url-add-only-btn" id="btn-add-url-only">＋ URLを再生せず追加</button>
+      <label class="local-upload-bar" id="local-drop-zone">
+        <span>📁 端末の曲を追加(再生せず)</span>
+        <input type="file" id="local-file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden>
+      </label>
+    </div>
 
     <div class="search-results" id="search-results"></div>
     <div class="playlist-box" id="playlist-box"></div>
@@ -910,7 +940,7 @@
     { id: 'overdrive', name: 'Overdrive Glitch', rar: 'LR', body: 'linear-gradient(135deg,#090d16 0%,#1e1b4b 50%,#090d16 100%)', border: '#f43f5e', ink: '#38bdf8', lcd: '#03050a', fg: '#f43f5e', wheel: 'radial-gradient(circle at 35% 30%,#f43f5e,#38bdf8)', btn: '#1e1b4b', bfg: '#38bdf8', anim: 'rgbPulse 2s ease-in-out infinite' }
   ];
 
-  // Shop Catalog (Extra Coin Sinks)
+  // Shop Catalog
   const SHOP_EQ = [
     { id: 'classic', name: 'Classic Bars', desc: '標準の縦スペクトラム表示', price: 0 },
     { id: 'peak', name: 'Peak Hold Pro', desc: '白いピーク点がゆっくり落下するプロ機仕様', price: 300 },
@@ -944,7 +974,6 @@
     { id: 'video_disp', title: 'ミニシアター', desc: 'DISPボタンで液晶映像を表示する', reward: 100, check: s => s.dispUsed }
   ];
 
-  // Clean out old default 5 NCS tracks once on upgrade while keeping user's own tracks
   const OLD_DEFAULT_IDS = new Set(['K4DyBUG242c', 'AOeY-nDp7hI', 'bM7SZ5SBzyY', '3nQNiWdeH2Q', 'yJg-Y5byMMw']);
   let loadedPlaylist = Store.get('syt_pl', []);
   if (!Store.get('syt_defaults_cleared_v1', false)) {
@@ -971,7 +1000,6 @@
     repeat: Store.get('syt_rep', 'ALL'),
     shuffle: Store.get('syt_shf', false),
     soundFx: Store.get('syt_sfx', true),
-    // Shop unlocks
     ownedEq: Store.get('syt_eq_owned', ['classic']),
     eqStyle: Store.get('syt_eq_style', 'classic'),
     ownedSfx: Store.get('syt_sfx_owned', ['tactile']),
@@ -985,7 +1013,7 @@
     menuCursor: 0,
     videoVisible: false,
     isPlaying: false,
-    activeSource: 'none', // 'yt' | 'local' | 'none'
+    activeSource: 'none',
     rarFilter: 'ALL'
   };
 
@@ -1037,7 +1065,7 @@
     return 'LISTENER';
   }
 
-  // Web Audio Context (Click SFX + Local Audio Real Analyser & DSP)
+  // Web Audio Context
   let audioCtx = null;
   const localAudio = document.getElementById('local-audio');
   let localSourceNode = null;
@@ -1080,19 +1108,10 @@
 
   function applyDspPreset() {
     if (!bassFilter || !trebleFilter) return;
-    if (state.dspMode === 'bass') {
-      bassFilter.gain.value = 9;
-      trebleFilter.gain.value = 1;
-    } else if (state.dspMode === 'lofi') {
-      bassFilter.gain.value = -2;
-      trebleFilter.gain.value = -10;
-    } else if (state.dspMode === 'crystal') {
-      bassFilter.gain.value = 1;
-      trebleFilter.gain.value = 8;
-    } else {
-      bassFilter.gain.value = 0;
-      trebleFilter.gain.value = 0;
-    }
+    if (state.dspMode === 'bass') { bassFilter.gain.value = 9; trebleFilter.gain.value = 1; }
+    else if (state.dspMode === 'lofi') { bassFilter.gain.value = -2; trebleFilter.gain.value = -10; }
+    else if (state.dspMode === 'crystal') { bassFilter.gain.value = 1; trebleFilter.gain.value = 8; }
+    else { bassFilter.gain.value = 0; trebleFilter.gain.value = 0; }
   }
 
   function playClick(freq = 950, dur = 0.025) {
@@ -1202,7 +1221,6 @@
           ? realLevels[c]
           : Math.max(1, Math.min(EQ_ROWS, Math.floor((Math.sin(Date.now() * 0.008 + c * 0.7) * 0.5 + 0.5) * EQ_ROWS * (0.45 + Math.random() * 0.6))));
       }
-
       if (level >= peakHeights[c]) peakHeights[c] = level;
       else peakHeights[c] = Math.max(1, peakHeights[c] - 0.35);
 
@@ -1310,7 +1328,7 @@
     lcdList.innerHTML = '';
 
     if (!state.playlist.length) {
-      box.innerHTML = `<div class="pl-empty">プレイリストは空です<br>上のYouTube検索 または「端末の音楽ファイルを追加」から曲を入れてください</div>`;
+      box.innerHTML = `<div class="pl-empty">プレイリストは空です<br>上のYouTube検索 または「端末の曲を追加」から曲を入れてください</div>`;
       lcdList.innerHTML = `<div class="lcd-list-item">NO TRACKS IN LIST</div>`;
       return;
     }
@@ -1363,14 +1381,14 @@
     });
   }
 
-  // Local Audio Upload Handler
+  // Local Audio Upload Handler (Adds without auto-playing)
   async function handleLocalFiles(fileList) {
     const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name));
     if (!files.length) {
       showToast('音声ファイル（MP3 / M4A / WAV等）を選択してください');
       return;
     }
-    const startIdx = state.playlist.length;
+    const wasEmpty = state.playlist.length === 0;
     for (const file of files) {
       const localId = 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
@@ -1386,13 +1404,13 @@
       });
       state.localAdds++;
     }
+    if (wasEmpty) state.idx = 0;
     saveState();
     checkAchievements();
     renderPlaylistUI();
-    showToast(`📁 ${files.length}曲のローカルファイルを追加しました`);
-    if (startIdx === 0 || !state.isPlaying) {
-      playTrackAt(startIdx, true);
-    }
+    renderLCD();
+    playClick(1120);
+    showToast(`📁 ${files.length}曲をプレイリストに追加しました（再生せず）`);
   }
 
   const localInput = document.getElementById('local-file-input');
@@ -1652,7 +1670,6 @@
     renderLCD();
     renderPlaylistUI();
 
-    // Branch 1: Local Audio File
     if (tr.type === 'local') {
       try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
       state.activeSource = 'local';
@@ -1684,7 +1701,6 @@
       return;
     }
 
-    // Branch 2: YouTube Track
     try { localAudio.pause(); } catch (e) {}
     state.activeSource = 'yt';
 
@@ -1802,55 +1818,133 @@
     renderLCD();
   }
 
-  // YouTube Search Form
+  // Add Track Helpers (Queue-Only vs Add & Play)
+  function addTrackOnly(trackObj) {
+    const wasEmpty = state.playlist.length === 0;
+    state.playlist.push(trackObj);
+    state.searches++;
+    if (wasEmpty) state.idx = 0;
+    saveState();
+    checkAchievements();
+    renderPlaylistUI();
+    renderLCD();
+    playClick(1120);
+    showToast(`＋ 追加（再生せず）: ${trackObj.title}`);
+  }
+
   function addTrackAndPlay(trackObj) {
     state.playlist.push(trackObj);
     state.searches++;
     saveState();
     checkAchievements();
     renderPlaylistUI();
-    showToast(`追加＆再生: ${trackObj.title}`);
+    showToast(`▶ 追加＆再生: ${trackObj.title}`);
     playTrackAt(state.playlist.length - 1, true);
   }
 
-  document.getElementById('search-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const input = document.getElementById('search-input');
-    const raw = input.value.trim();
-    if (!raw) return;
+  function fetchTrackTitleInBackground(track, videoId) {
+    fetchText(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`, 4000)
+      .then(txt => {
+        const d = JSON.parse(txt);
+        if (d.title) {
+          track.title = d.title;
+          track.artist = d.author_name || 'YouTube';
+          saveState();
+          renderLCD();
+          renderPlaylistUI();
+        }
+      }).catch(() => {});
+  }
 
-    const directId = extractYouTubeId(raw);
-    if (directId) {
-      const track = { type: 'yt', videoId: directId, title: `YouTube (${directId})`, artist: '取得中...', altIds: [] };
-      addTrackAndPlay(track);
-      input.value = '';
-      fetchText(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${directId}`, 4000)
-        .then(txt => {
-          const d = JSON.parse(txt);
-          if (d.title) {
-            track.title = d.title;
-            track.artist = d.author_name || 'YouTube';
-            saveState();
-            renderLCD();
-            renderPlaylistUI();
-          }
-        }).catch(() => {});
-      return;
-    }
-
-    const resBox = document.getElementById('search-results');
-    resBox.classList.add('open');
-    resBox.innerHTML = `<div class="res-header"><span>🔍 YouTubeから「${escapeHtml(raw)}」を検索中...</span></div>`;
-
-    const results = await searchYouTubeReal(raw);
+  function renderResultRows(resBox, results, headerLabel) {
     resBox.innerHTML = `
       <div class="res-header">
-        <span>YouTube検索結果 (${results.length}件)</span>
+        <span>${headerLabel}</span>
         <button type="button" class="res-close" id="close-search-res">✕ 閉じる</button>
       </div>
     `;
 
+    results.forEach((item, idx) => {
+      const row = document.createElement('div');
+      row.className = 'res-item';
+      row.innerHTML = `
+        <img class="res-thumb" src="${escapeHtml(item.thumb)}" alt="" onerror="this.style.visibility='hidden'">
+        <div class="res-info">
+          <div class="res-name">${escapeHtml(item.title)}</div>
+          <div class="res-sub">${escapeHtml(item.artist)} ${item.duration ? '• ' + item.duration : ''}</div>
+        </div>
+        <div class="res-actions">
+          <button type="button" class="res-queue-btn" title="再生せずリストに追加">＋追加</button>
+          <button type="button" class="res-play-btn" title="追加してすぐ再生">▶再生</button>
+        </div>
+      `;
+
+      const altIds = results.filter((_, j) => j !== idx).slice(0, 4).map(x => x.videoId);
+      const queueBtn = row.querySelector('.res-queue-btn');
+      const playBtn = row.querySelector('.res-play-btn');
+
+      queueBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        addTrackOnly({ type: 'yt', videoId: item.videoId, title: item.title, artist: item.artist, altIds: [...altIds] });
+        queueBtn.textContent = '✓済';
+        queueBtn.classList.add('added');
+      });
+
+      playBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        addTrackAndPlay({ type: 'yt', videoId: item.videoId, title: item.title, artist: item.artist, altIds: [...altIds] });
+        resBox.classList.remove('open');
+        document.getElementById('search-input').value = '';
+      });
+
+      resBox.appendChild(row);
+    });
+
+    document.getElementById('close-search-res').addEventListener('click', () => resBox.classList.remove('open'));
+  }
+
+  async function runSearchOrUrl(raw, directQueueOnly = false) {
+    const input = document.getElementById('search-input');
+    const resBox = document.getElementById('search-results');
+    const directId = extractYouTubeId(raw);
+
+    if (directId) {
+      if (directQueueOnly) {
+        const track = { type: 'yt', videoId: directId, title: `YouTube (${directId})`, artist: 'タイトル取得中...', altIds: [] };
+        addTrackOnly(track);
+        input.value = '';
+        fetchTrackTitleInBackground(track, directId);
+        return;
+      }
+
+      // Show choice card so URL submission doesn't accidentally interrupt current playback
+      resBox.classList.add('open');
+      resBox.innerHTML = `<div class="res-header"><span>🔍 動画情報を取得中...</span></div>`;
+      let title = `YouTube (${directId})`, artist = 'YouTube';
+      try {
+        const txt = await fetchText(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${directId}`, 3500);
+        const d = JSON.parse(txt);
+        if (d.title) title = d.title;
+        if (d.author_name) artist = d.author_name;
+      } catch (e) {}
+      renderResultRows(resBox, [{
+        videoId: directId, title, artist, duration: '',
+        thumb: `https://i.ytimg.com/vi/${directId}/mqdefault.jpg`
+      }], 'URLの動画（追加方法を選択）');
+      return;
+    }
+
+    resBox.classList.add('open');
+    resBox.innerHTML = `<div class="res-header"><span>🔍 YouTubeから「${escapeHtml(raw)}」を検索中...</span></div>`;
+
+    const results = await searchYouTubeReal(raw);
     if (!results.length) {
+      resBox.innerHTML = `
+        <div class="res-header">
+          <span>YouTube検索結果 (0件)</span>
+          <button type="button" class="res-close" id="close-search-res">✕ 閉じる</button>
+        </div>
+      `;
       const fb = document.createElement('div');
       fb.className = 'fallback-link-box';
       fb.innerHTML = `
@@ -1858,29 +1952,28 @@
         <a class="fallback-link-btn" href="https://m.youtube.com/results?search_query=${encodeURIComponent(raw)}" target="_blank" rel="noopener">▶ YouTubeで「${escapeHtml(raw)}」を検索</a>
       `;
       resBox.appendChild(fb);
-    } else {
-      results.forEach((item, idx) => {
-        const row = document.createElement('div');
-        row.className = 'res-item';
-        row.innerHTML = `
-          <img class="res-thumb" src="${escapeHtml(item.thumb)}" alt="" onerror="this.style.visibility='hidden'">
-          <div class="res-info">
-            <div class="res-name">${escapeHtml(item.title)}</div>
-            <div class="res-sub">${escapeHtml(item.artist)} ${item.duration ? '• ' + item.duration : ''}</div>
-          </div>
-          <button type="button" class="res-add-btn">▶ 再生</button>
-        `;
-        row.addEventListener('click', () => {
-          const altIds = results.filter((_, j) => j !== idx).slice(0, 4).map(x => x.videoId);
-          addTrackAndPlay({ type: 'yt', videoId: item.videoId, title: item.title, artist: item.artist, altIds });
-          resBox.classList.remove('open');
-          input.value = '';
-        });
-        resBox.appendChild(row);
-      });
+      document.getElementById('close-search-res').addEventListener('click', () => resBox.classList.remove('open'));
+      return;
     }
 
-    document.getElementById('close-search-res').addEventListener('click', () => resBox.classList.remove('open'));
+    renderResultRows(resBox, results, `YouTube検索結果 (${results.length}件)`);
+  }
+
+  document.getElementById('search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const raw = document.getElementById('search-input').value.trim();
+    if (!raw) return;
+    runSearchOrUrl(raw, false);
+  });
+
+  document.getElementById('btn-add-url-only').addEventListener('click', () => {
+    const raw = document.getElementById('search-input').value.trim();
+    if (!raw) {
+      showToast('上の欄にYouTubeのURLまたは曲名を入力してください');
+      document.getElementById('search-input').focus();
+      return;
+    }
+    runSearchOrUrl(raw, true);
   });
 
   // Hardware Controls
@@ -2083,7 +2176,6 @@
       }
     }));
 
-    // Endless Coin Sink: Tuning Rank Up
     const rankSec = document.createElement('div');
     rankSec.innerHTML = `<div class="shop-sec-title">👑 オーディオ階級チューニング（上限なし）</div>`;
     const rankCard = document.createElement('div');
