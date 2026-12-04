@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>SONIC-YT | Portable MP3 Player</title>
+<style>
+  :root {
+    --body-bg: linear-gradient(145deg, #e2e6ec, #b8c0cc);
+    --body-border: #8d96a5;
+    --body-shadow: rgba(0,0,0,0.55);
+    --text-ink: #2b323d;
+    --bezel-bg: #14171d;
+    --lcd-bg: #111c26;
+    --lcd-glow: rgba(56, 189, 248, 0.22);
+    --lcd-fg: #7dd3fc;
+    --lcd-dim: #335c75;
+    --eq-top: #38bdf8;
+    --eq-mid: #0284c7;
+    --eq-bot: #0369a1;
+    --btn-bg: linear-gradient(180deg, #f1f5f9, #cbd5e1);
+    --btn-fg: #1e293b;
+    --btn-border: #94a3b8;
+    --wheel-bg: radial-gradient(circle at 35% 30%, #f8fafc, #cbd5e1 70%, #94a3b8);
+    --wheel-fg: #334155;
+    --center-bg: linear-gradient(145deg, #e2e8f0, #94a3b8);
+    --accent: #38bdf8;
+    --skeleton-opacity: 0;
+    --pcb-tint: #10b981;
+    --special-anim: none;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    min-height: 100dvh;
+    background: radial-gradient(circle at 50% 15%, #1e293b 0%, #090d16 100%);
+    color: #f1f5f9;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px 12px 36px;
+    overflow-x: hidden;
+  }
+
+  /* Top HUD */
+  .hud-bar {
+    width: 100%; max-width: 390px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 16px; padding: 8px 12px;
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 16px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+  }
+  .hud-stat { display: flex; align-items: center; gap: 7px; }
+  .coin-badge {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #fde047, #eab308 65%, #a16207);
+    color: #422006; font-weight: 900; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 10px rgba(250, 204, 21, 0.45); flex-shrink: 0;
+  }
+  .time-badge {
+    width: 28px; height: 28px; border-radius: 50%;
+    background: rgba(56, 189, 248, 0.15); border: 1.5px solid #38bdf8;
+    color: #38bdf8; font-size: 13px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .hud-label { font-size: 9px; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; }
+  .hud-val {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px; font-weight: 800; color: #facc15; line-height: 1.1;
+  }
+  .hud-val.cyan { color: #38bdf8; }
+  .coin-progress {
+    width: 58px; height: 3px; background: rgba(255,255,255,0.1);
+    border-radius: 2px; overflow: hidden; margin-top: 2px;
+  }
+  .coin-progress-fill { height: 100%; width: 0%; background: #38bdf8; transition: width 0.3s linear; }
+  .hud-actions { display: flex; gap: 5px; }
+  .hud-btn {
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    background: rgba(30, 41, 59, 0.9); color: #f8fafc;
+    border-radius: 10px; padding: 6px 8px; font-size: 11px; font-weight: 700;
+    cursor: pointer; display: flex; align-items: center; gap: 3px;
+    transition: transform 0.1s;
+  }
+  .hud-btn:active { transform: scale(0.94); }
+
+  /* MP3 Hardware Chassis */
+  .player-wrap { position: relative; width: 326px; max-width: 94vw; padding-top: 12px; }
+  .jack-port {
+    position: absolute; top: 2px; left: 28px; width: 24px; height: 12px;
+    background: linear-gradient(90deg, #64748b, #cbd5e1, #475569);
+    border-radius: 4px 4px 0 0; border: 1px solid #334155; z-index: 1;
+  }
+  .hold-assembly {
+    position: absolute; top: 0; right: 26px;
+    display: flex; flex-direction: column; align-items: center;
+    z-index: 6; cursor: pointer;
+  }
+  .hold-tag { font-size: 9px; font-weight: 800; letter-spacing: 0.1em; color: #94a3b8; margin-bottom: 2px; }
+  .hold-track {
+    width: 44px; height: 12px; background: #0f172a; border-radius: 6px;
+    border: 1px solid #475569; padding: 1px; display: flex; align-items: center;
+  }
+  .hold-knob {
+    width: 20px; height: 8px; border-radius: 4px;
+    background: linear-gradient(180deg, #f8fafc, #94a3b8);
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s;
+  }
+  .hold-assembly.locked .hold-knob {
+    transform: translateX(20px);
+    background: linear-gradient(180deg, #fb923c, #ea580c);
+  }
+  .side-vol-btns {
+    position: absolute; right: -6px; top: 128px;
+    display: flex; flex-direction: column; gap: 8px; z-index: 1;
+  }
+  .side-btn {
+    width: 7px; height: 28px;
+    background: linear-gradient(90deg, #94a3b8, #cbd5e1);
+    border-radius: 0 4px 4px 0; border: 1px solid #475569; cursor: pointer;
+  }
+
+  .mp3-body {
+    position: relative; width: 100%;
+    background: var(--body-bg); border: 2px solid var(--body-border);
+    border-radius: 34px; padding: 18px 18px 24px;
+    box-shadow: 0 24px 48px var(--body-shadow), inset 0 2px 3px rgba(255,255,255,0.45), inset 0 -4px 8px rgba(0,0,0,0.28);
+    overflow: hidden; z-index: 2; animation: var(--special-anim);
+  }
+  .mp3-body::before {
+    content: ""; position: absolute; inset: 0;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px);
+    pointer-events: none; z-index: 1;
+  }
+  .skeleton-pcb {
+    position: absolute; inset: 0; opacity: var(--skeleton-opacity);
+    pointer-events: none; z-index: 1; transition: opacity 0.3s;
+  }
+  .brand-row {
+    position: relative; z-index: 3;
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 12px; padding: 0 4px;
+  }
+  .brand-logo {
+    display: flex; align-items: center; gap: 6px;
+    font-weight: 900; font-size: 13px; letter-spacing: 0.12em;
+    color: var(--text-ink); padding: 2px 4px; border-radius: 6px;
+  }
+  .brand-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 8px var(--accent);
+  }
+  .skin-badge-name {
+    font-size: 9px; font-weight: 800; letter-spacing: 0.08em;
+    color: var(--text-ink); opacity: 0.8; text-transform: uppercase;
+  }
+
+  /* LCD Screen */
+  .lcd-bezel {
+    position: relative; z-index: 3; background: var(--bezel-bg);
+    border-radius: 16px; padding: 9px;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.85), 0 1px 1px rgba(255,255,255,0.25);
+    margin-bottom: 16px;
+  }
+  .lcd-screen {
+    position: relative; width: 100%; height: 186px;
+    background: var(--lcd-bg); border-radius: 9px; overflow: hidden;
+    box-shadow: inset 0 0 22px var(--lcd-glow); color: var(--lcd-fg);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 8px 10px;
+  }
+  .yt-stage {
+    position: absolute; inset: 0; z-index: 2;
+    opacity: 0.04; pointer-events: none; background: #000;
+    transition: opacity 0.25s ease;
+  }
+  .yt-stage.video-visible { opacity: 1; pointer-events: auto; z-index: 15; }
+  .yt-stage iframe, .yt-stage #yt-player { width: 100% !important; height: 100% !important; border: 0; }
+  .lcd-glare {
+    position: absolute; inset: 0;
+    background:
+      linear-gradient(125deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.02) 42%, transparent 43%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.14) 0px, rgba(0,0,0,0.14) 1px, transparent 1px, transparent 3px);
+    pointer-events: none; z-index: 20;
+  }
+  .lcd-top {
+    position: relative; z-index: 5;
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 10px; font-weight: 700;
+    border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
+  }
+  .lcd-flags { display: flex; align-items: center; gap: 6px; }
+  .flag-dim { color: var(--lcd-dim); }
+  .flag-on { color: var(--lcd-fg); text-shadow: 0 0 6px var(--lcd-glow); }
+  .batt-icon {
+    display: inline-flex; align-items: center; gap: 1px;
+    border: 1px solid var(--lcd-fg); padding: 1px 2px; border-radius: 2px; height: 10px;
+  }
+  .batt-icon span { width: 3px; height: 6px; background: var(--lcd-fg); }
+
+  .lcd-main {
+    position: relative; z-index: 5; flex: 1;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding-top: 5px; min-width: 0;
+  }
+  .track-meta-row { display: flex; align-items: center; justify-content: space-between; font-size: 10px; }
+  .codec-pill {
+    border: 1px solid var(--lcd-fg); border-radius: 3px;
+    padding: 0 4px; font-size: 9px; font-weight: 800;
+  }
+  .marquee-box { width: 100%; overflow: hidden; white-space: nowrap; margin-top: 3px; }
+  .marquee-text {
+    display: inline-block; font-size: 15px; font-weight: 800;
+    color: #ffffff; text-shadow: 0 0 8px var(--lcd-glow); text-align: left;
+  }
+  .marquee-text.scrolling { animation: marqueeScroll 11s linear infinite; }
+  @keyframes marqueeScroll {
+    0%, 15% { transform: translateX(0); }
+    85%, 100% { transform: translateX(var(--scroll-dist, -40%)); }
+  }
+  .artist-line {
+    font-size: 11px; color: var(--lcd-fg); opacity: 0.88;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left;
+  }
+
+  .eq-bars { height: 44px; display: flex; align-items: flex-end; gap: 3px; padding: 4px 0 2px; }
+  .eq-col { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; gap: 2px; }
+  .eq-seg { width: 100%; height: 3px; border-radius: 1px; background: rgba(255,255,255,0.08); }
+  .eq-seg.on-bot { background: var(--eq-bot); }
+  .eq-seg.on-mid { background: var(--eq-mid); }
+  .eq-seg.on-top { background: var(--eq-top); box-shadow: 0 0 4px var(--eq-top); }
+  .eq-seg.peak { background: #ffffff; box-shadow: 0 0 5px #ffffff; }
+
+  .lcd-list {
+    position: relative; z-index: 6; flex: 1; display: none;
+    flex-direction: column; gap: 2px; overflow-y: auto; padding: 4px 0;
+  }
+  .lcd-list.active { display: flex; }
+  .lcd-main.hidden { display: none; }
+  .lcd-list-item {
+    font-size: 11px; padding: 3px 5px; border-radius: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer; color: var(--lcd-fg);
+  }
+  .lcd-list-item.selected { background: var(--lcd-fg); color: #090d16; font-weight: 800; }
+
+  .lcd-bottom { position: relative; z-index: 5; }
+  .seek-bar {
+    width: 100%; height: 6px; background: rgba(255,255,255,0.14);
+    border-radius: 3px; overflow: hidden; cursor: pointer; margin-bottom: 4px;
+  }
+  .seek-fill { height: 100%; width: 0%; background: var(--lcd-fg); box-shadow: 0 0 8px var(--lcd-fg); }
+  .time-row { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; }
+
+  /* Hardware Buttons */
+  .fn-row {
+    position: relative; z-index: 3;
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 10px; margin-bottom: 18px;
+  }
+  .hw-btn {
+    appearance: none; -webkit-appearance: none;
+    background: var(--btn-bg); color: var(--btn-fg);
+    border: 1.5px solid var(--btn-border); border-radius: 10px;
+    padding: 7px 4px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.32), inset 0 1px 1px rgba(255,255,255,0.7);
+    transition: transform 0.06s, box-shadow 0.06s;
+  }
+  .hw-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.32); }
+  .hw-btn-main { font-size: 11px; font-weight: 900; letter-spacing: 0.05em; line-height: 1.1; }
+  .hw-btn-sub { font-size: 8px; font-weight: 700; opacity: 0.72; margin-top: 2px; }
+
+  /* Click Wheel */
+  .wheel-stage { position: relative; z-index: 3; width: 100%; display: flex; justify-content: center; align-items: center; }
+  .click-wheel {
+    position: relative; width: 208px; height: 208px; border-radius: 50%;
+    background: var(--wheel-bg); border: 2px solid var(--btn-border);
+    box-shadow: 0 10px 22px rgba(0,0,0,0.35), inset 0 2px 4px rgba(255,255,255,0.75), inset 0 -4px 8px rgba(0,0,0,0.22);
+  }
+  .wheel-dir {
+    appearance: none; -webkit-appearance: none; position: absolute;
+    background: transparent; border: none; color: var(--wheel-fg);
+    font-weight: 900; font-size: 11px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 0; margin: 0; z-index: 4;
+  }
+  .wheel-up { top: 8px; left: 50%; transform: translateX(-50%); width: 84px; height: 44px; }
+  .wheel-up:active { opacity: 0.55; transform: translateX(-50%) scale(0.92); }
+  .wheel-down { bottom: 8px; left: 50%; transform: translateX(-50%); width: 84px; height: 44px; }
+  .wheel-down:active { opacity: 0.55; transform: translateX(-50%) scale(0.92); }
+  .wheel-left { left: 8px; top: 50%; transform: translateY(-50%); width: 46px; height: 84px; font-size: 14px; }
+  .wheel-left:active { opacity: 0.55; transform: translateY(-50%) scale(0.92); }
+  .wheel-right { right: 8px; top: 50%; transform: translateY(-50%); width: 46px; height: 84px; font-size: 14px; }
+  .wheel-right:active { opacity: 0.55; transform: translateY(-50%) scale(0.92); }
+
+  .wheel-center {
+    appearance: none; -webkit-appearance: none; position: absolute;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 76px; height: 76px; border-radius: 50%;
+    background: var(--center-bg); border: 2px solid var(--btn-border);
+    color: var(--btn-fg); font-size: 18px; font-weight: 900; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.28), inset 0 2px 3px rgba(255,255,255,0.75);
+    z-index: 5; padding: 0; margin: 0;
+  }
+  .wheel-center:active { transform: translate(-50%, -50%) scale(0.93); }
+
+  .chassis-footer {
+    position: relative; z-index: 3;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 14px; padding: 0 6px;
+    font-size: 8px; font-weight: 800; letter-spacing: 0.08em;
+    color: var(--text-ink); opacity: 0.78;
+  }
+  .strap-hole { width: 16px; height: 5px; border-radius: 3px; background: #0f172a; box-shadow: inset 0 1px 2px #000; }
+
+  /* Search & Local Upload Deck */
+  .deck-panel {
+    width: 100%; max-width: 390px; margin-top: 18px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 18px; padding: 14px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+  }
+  .deck-title {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #38bdf8;
+    margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .search-form { display: flex; gap: 6px; margin-bottom: 8px; }
+  .search-input {
+    flex: 1; min-width: 0; background: #0f172a; border: 1px solid #334155;
+    border-radius: 10px; padding: 10px 12px; color: #f8fafc; font-size: 13px; outline: none;
+  }
+  .search-input:focus { border-color: #38bdf8; }
+  .search-btn {
+    background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff;
+    border: none; border-radius: 10px; padding: 0 14px; font-size: 12px;
+    font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .search-btn:active { transform: scale(0.95); }
+
+  .local-upload-bar {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: 100%; padding: 9px 12px; margin-bottom: 10px;
+    background: rgba(16, 185, 129, 0.14);
+    border: 1.5px dashed rgba(16, 185, 129, 0.55);
+    border-radius: 11px; color: #6ee7b7;
+    font-size: 12px; font-weight: 800; cursor: pointer;
+    transition: background 0.15s;
+  }
+  .local-upload-bar:active, .local-upload-bar.dragover {
+    background: rgba(16, 185, 129, 0.28);
+  }
+
+  .search-results {
+    display: none; flex-direction: column; gap: 6px;
+    margin-bottom: 12px; padding: 8px;
+    background: rgba(2, 6, 23, 0.72);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 12px; max-height: 290px; overflow-y: auto;
+  }
+  .search-results.open { display: flex; }
+  .res-header {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 11px; color: #94a3b8; padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  .res-close { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; padding: 2px 6px; }
+  .res-item {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(30, 41, 59, 0.78); padding: 7px 8px;
+    border-radius: 9px; cursor: pointer;
+  }
+  .res-item:active { background: rgba(56, 189, 248, 0.25); }
+  .res-thumb { width: 48px; height: 34px; border-radius: 5px; object-fit: cover; background: #1e293b; flex-shrink: 0; }
+  .res-info { flex: 1; min-width: 0; }
+  .res-name { font-size: 12px; font-weight: 700; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res-sub { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res-add-btn {
+    background: #10b981; color: #052e16; border: none;
+    border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+  }
+
+  .fallback-link-box {
+    background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4);
+    border-radius: 10px; padding: 10px; font-size: 11px; color: #fde68a;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .fallback-link-btn {
+    display: inline-block; text-align: center; text-decoration: none;
+    background: #ef4444; color: #fff; font-weight: 800; padding: 8px; border-radius: 8px; font-size: 12px;
+  }
+
+  /* Saved Playlist */
+  .playlist-box { display: flex; flex-direction: column; gap: 5px; max-height: 240px; overflow-y: auto; }
+  .pl-empty {
+    text-align: center; padding: 22px 10px; color: #64748b;
+    font-size: 12px; line-height: 1.6;
+    border: 1px dashed #334155; border-radius: 10px;
+  }
+  .pl-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 10px;
+    background: rgba(30, 41, 59, 0.55); border: 1px solid transparent; cursor: pointer;
+  }
+  .pl-row.active { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); }
+  .pl-idx { font-family: monospace; font-size: 11px; color: #64748b; width: 18px; }
+  .pl-row.active .pl-idx { color: #38bdf8; font-weight: 900; }
+  .pl-tag {
+    font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
+  }
+  .pl-tag.yt { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+  .pl-tag.loc { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+  .pl-meta { flex: 1; min-width: 0; }
+  .pl-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-artist { font-size: 10px; color: #94a3b8; }
+  .pl-del { background: none; border: none; color: #64748b; font-size: 14px; padding: 4px 6px; cursor: pointer; }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82);
+    backdrop-filter: blur(6px); z-index: 100; display: none;
+    align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 400px; max-height: 86dvh;
+    background: #0f172a; border: 1px solid #334155; border-radius: 20px;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 24px 50px rgba(0,0,0,0.65);
+  }
+  .modal-head {
+    padding: 14px 16px; border-bottom: 1px solid #1e293b;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-head h2 { font-size: 15px; font-weight: 900; }
+  .modal-close {
+    background: #1e293b; border: none; color: #cbd5e1;
+    width: 30px; height: 30px; border-radius: 50%; font-size: 16px; cursor: pointer;
+  }
+  .modal-tabs { display: flex; border-bottom: 1px solid #1e293b; background: #0b1120; }
+  .tab-btn {
+    flex: 1; padding: 10px 4px; background: none; border: none;
+    color: #64748b; font-size: 11px; font-weight: 800; cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active { color: #38bdf8; border-bottom-color: #38bdf8; }
+  .modal-body { padding: 14px; overflow-y: auto; flex: 1; }
+
+  .filter-bar { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+  .filter-chip {
+    background: #1e293b; border: 1px solid #334155; color: #cbd5e1;
+    border-radius: 99px; padding: 4px 10px; font-size: 10px; font-weight: 800; cursor: pointer;
+  }
+  .filter-chip.active { background: #38bdf8; color: #090d16; border-color: #38bdf8; }
+
+  .skin-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+  .skin-card {
+    background: #1e293b; border: 1.5px solid #334155; border-radius: 12px;
+    padding: 9px; display: flex; flex-direction: column; gap: 6px; cursor: pointer;
+  }
+  .skin-card.equipped { border-color: #38bdf8; box-shadow: 0 0 12px rgba(56, 189, 248, 0.3); }
+  .skin-card.locked { opacity: 0.48; cursor: not-allowed; }
+  .skin-preview {
+    height: 44px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .skin-mini-lcd { width: 58%; height: 22px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.4); }
+  .skin-card-top { display: flex; justify-content: space-between; align-items: center; }
+  .rar-badge { font-size: 9px; font-weight: 900; padding: 1px 6px; border-radius: 4px; }
+  .rar-N { background: #475569; color: #f8fafc; }
+  .rar-R { background: #0284c7; color: #fff; }
+  .rar-SR { background: #9333ea; color: #fff; }
+  .rar-UR { background: linear-gradient(90deg, #eab308, #f97316); color: #090d16; }
+  .rar-LR { background: linear-gradient(90deg, #ec4899, #8b5cf6, #06b6d4); color: #fff; }
+  .skin-card-name { font-size: 11px; font-weight: 800; color: #f8fafc; }
+
+  /* Shop Styles */
+  .shop-sec-title {
+    font-size: 11px; font-weight: 900; color: #38bdf8;
+    letter-spacing: 0.05em; margin: 12px 0 7px;
+  }
+  .shop-sec-title:first-child { margin-top: 0; }
+  .shop-item {
+    background: #1e293b; border: 1px solid #334155; border-radius: 11px;
+    padding: 10px; margin-bottom: 7px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .shop-item.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.12); }
+  .shop-name { font-size: 12px; font-weight: 800; }
+  .shop-desc { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+  .shop-btn {
+    border: none; border-radius: 8px; padding: 6px 10px;
+    font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
+  }
+  .shop-btn.buy { background: #facc15; color: #422006; }
+  .shop-btn.equip { background: #38bdf8; color: #090d16; }
+  .shop-btn.equipped { background: #10b981; color: #052e16; }
+
+  .rank-card {
+    background: linear-gradient(135deg, rgba(168,85,247,0.2), rgba(56,189,248,0.16));
+    border: 1.5px solid rgba(192,132,252,0.5);
+    border-radius: 13px; padding: 12px; margin-top: 6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+
+  /* Gacha & Achievements */
+  .gacha-stage { text-align: center; padding: 8px 4px; }
+  .gacha-capsule {
+    width: 92px; height: 92px; margin: 6px auto 14px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #fff 0%, #38bdf8 45%, #1d4ed8 100%);
+    box-shadow: 0 0 28px rgba(56, 189, 248, 0.45);
+    display: flex; align-items: center; justify-content: center; font-size: 34px;
+  }
+  .gacha-capsule.shaking { animation: shakeCap 0.55s ease-in-out; }
+  @keyframes shakeCap {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    25% { transform: rotate(-16deg) scale(1.08); }
+    50% { transform: rotate(16deg) scale(1.12); }
+    75% { transform: rotate(-10deg) scale(1.06); }
+  }
+  .gacha-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+  .pull-btn {
+    border: none; border-radius: 12px; padding: 11px 8px; font-weight: 900; font-size: 12px;
+    cursor: pointer; color: #090d16;
+    background: linear-gradient(135deg, #fde047, #f59e0b);
+    box-shadow: 0 4px 12px rgba(245, 158, 11, 0.35);
+  }
+  .pull-btn.ten { background: linear-gradient(135deg, #f472b6, #a855f7, #38bdf8); color: #fff; }
+  .pull-btn:active { transform: scale(0.96); }
+  .gacha-results { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 10px; text-align: left; }
+  .gacha-drop { background: #1e293b; border: 1px solid #334155; border-radius: 9px; padding: 7px; font-size: 11px; }
+
+  .ach-item {
+    background: #1e293b; border: 1px solid #334155; border-radius: 11px;
+    padding: 10px; margin-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  }
+  .ach-item.done { border-color: #10b981; background: rgba(16, 185, 129, 0.12); }
+  .ach-title { font-size: 12px; font-weight: 800; }
+  .ach-desc { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+  .ach-reward { font-size: 11px; font-weight: 900; color: #facc15; white-space: nowrap; }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: rgba(15, 23, 42, 0.96); border: 1px solid #38bdf8;
+    color: #f8fafc; padding: 9px 16px; border-radius: 99px;
+    font-size: 12px; font-weight: 800; z-index: 200;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    pointer-events: none; max-width: 92vw; text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  @keyframes holoShift { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+  @keyframes rgbPulse {
+    0%, 100% { box-shadow: 0 20px 45px rgba(236, 72, 153, 0.55), inset 0 0 16px rgba(56, 189, 248, 0.45); }
+    50% { box-shadow: 0 20px 45px rgba(56, 189, 248, 0.65), inset 0 0 16px rgba(168, 85, 247, 0.55); }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Top HUD -->
+  <div class="hud-bar">
+    <div class="hud-stat">
+      <div class="coin-badge">¥</div>
+      <div>
+        <div class="hud-label">SONIC COINS</div>
+        <div class="hud-val" id="coin-display">500</div>
+      </div>
+    </div>
+    <div class="hud-stat">
+      <div class="time-badge">⏱</div>
+      <div>
+        <div class="hud-label">PLAYTIME</div>
+        <div class="hud-val cyan" id="time-display">00:00:00</div>
+        <div class="coin-progress"><div class="coin-progress-fill" id="coin-prog-fill"></div></div>
+      </div>
+    </div>
+    <div class="hud-actions">
+      <button class="hud-btn" id="btn-sound" title="クリック音">🔊</button>
+      <button class="hud-btn" id="btn-open-skins">🎨 CUSTOM</button>
+      <button class="hud-btn" id="btn-open-ach">🏆</button>
+    </div>
+  </div>
+
+  <!-- MP3 Hardware Unit -->
+  <div class="player-wrap">
+    <div class="jack-port"></div>
+    <div class="hold-assembly" id="hold-switch" title="HOLDロック">
+      <span class="hold-tag">HOLD</span>
+      <div class="hold-track"><div class="hold-knob"></div></div>
+    </div>
+    <div class="side-vol-btns">
+      <div class="side-btn" id="side-vol-up" title="音量+"></div>
+      <div class="side-btn" id="side-vol-down" title="音量-"></div>
+    </div>
+
+    <div class="mp3-body" id="mp3-body">
+      <svg class="skeleton-pcb" viewBox="0 0 320 460" fill="none">
+        <rect x="24" y="235" width="76" height="58" rx="6" stroke="var(--pcb-tint)" stroke-width="1.5" fill="rgba(16,185,129,0.08)"/>
+        <text x="32" y="254" fill="var(--pcb-tint)" font-size="9" font-family="monospace" font-weight="bold">DAC-PRO</text>
+        <text x="32" y="267" fill="var(--pcb-tint)" font-size="7" font-family="monospace">32-BIT HI-RES</text>
+        <rect x="215" y="245" width="78" height="115" rx="8" stroke="var(--pcb-tint)" stroke-width="1.5" fill="rgba(16,185,129,0.08)"/>
+        <text x="225" y="268" fill="var(--pcb-tint)" font-size="9" font-family="monospace" font-weight="bold">LI-ION</text>
+        <text x="225" y="281" fill="var(--pcb-tint)" font-size="7" font-family="monospace">3.7V 1200mAh</text>
+        <path d="M62 293 V360 H130 M215 305 H185 V390 H90" stroke="var(--pcb-tint)" stroke-width="1.2" stroke-dasharray="4 3"/>
+        <circle cx="48" cy="395" r="12" stroke="var(--pcb-tint)" stroke-width="1.5"/>
+        <circle cx="80" cy="395" r="12" stroke="var(--pcb-tint)" stroke-width="1.5"/>
+      </svg>
+
+      <div class="brand-row">
+        <div class="brand-logo">
+          <span class="brand-dot"></span>
+          <span>SONIC-YT</span>
+        </div>
+        <span class="skin-badge-name" id="skin-label">CLASSIC SILVER</span>
+      </div>
+
+      <!-- LCD Screen -->
+      <div class="lcd-bezel">
+        <div class="lcd-screen">
+          <div class="yt-stage" id="yt-stage">
+            <div id="yt-player"></div>
+          </div>
+          <div class="lcd-glare"></div>
+
+          <div class="lcd-top">
+            <div class="lcd-flags">
+              <span id="lcd-state">■ STOP</span>
+              <span id="lcd-shf" class="flag-dim">SHF</span>
+              <span id="lcd-rep" class="flag-on">ALL</span>
+            </div>
+            <div class="lcd-flags">
+              <span>VOL <span id="lcd-vol">80</span></span>
+              <span class="batt-icon"><span></span><span></span><span></span></span>
+            </div>
+          </div>
+
+          <div class="lcd-main" id="lcd-main-view">
+            <div>
+              <div class="track-meta-row">
+                <span id="lcd-track-num">TRACK 00 / 00</span>
+                <span class="codec-pill" id="lcd-codec">EMPTY</span>
+              </div>
+              <div class="marquee-box" id="marquee-box">
+                <div class="marquee-text" id="lcd-title">NO TRACKS</div>
+              </div>
+              <div class="artist-line" id="lcd-artist">曲検索 または 端末ファイルから追加</div>
+            </div>
+            <div class="eq-bars" id="eq-bars"></div>
+          </div>
+
+          <div class="lcd-list" id="lcd-list-view"></div>
+
+          <div class="lcd-bottom">
+            <div class="seek-bar" id="seek-bar">
+              <div class="seek-fill" id="seek-fill"></div>
+            </div>
+            <div class="time-row">
+              <span id="lcd-cur">00:00</span>
+              <span id="lcd-status-mid">READY</span>
+              <span id="lcd-dur">00:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Function Buttons -->
+      <div class="fn-row">
+        <button type="button" class="hw-btn" id="btn-menu">
+          <span class="hw-btn-main">MENU</span>
+          <span class="hw-btn-sub">LIST / BACK</span>
+        </button>
+        <button type="button" class="hw-btn" id="btn-disp">
+          <span class="hw-btn-main">DISP</span>
+          <span class="hw-btn-sub">LCD / VIDEO</span>
+        </button>
+        <button type="button" class="hw-btn" id="btn-mode">
+          <span class="hw-btn-main">MODE</span>
+          <span class="hw-btn-sub">REP / SHF</span>
+        </button>
+      </div>
+
+      <!-- Click Wheel -->
+      <div class="wheel-stage">
+        <div class="click-wheel">
+          <button type="button" class="wheel-dir wheel-up" id="btn-up">▲<br>VOL+</button>
+          <button type="button" class="wheel-dir wheel-down" id="btn-down">VOL-<br>▼</button>
+          <button type="button" class="wheel-dir wheel-left" id="btn-prev">◀◀</button>
+          <button type="button" class="wheel-dir wheel-right" id="btn-next">▶▶</button>
+          <button type="button" class="wheel-center" id="btn-play">▶</button>
+        </div>
+      </div>
+
+      <div class="chassis-footer">
+        <span id="skin-serial">RANK 1 • LISTENER</span>
+        <div class="strap-hole"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Search & Local File Deck -->
+  <div class="deck-panel">
+    <div class="deck-title">
+      <span>🎵 プレイリスト追加（YouTube / ローカル曲）</span>
+      <span id="pl-count" style="color:#94a3b8;font-size:11px;">0曲</span>
+    </div>
+
+    <form class="search-form" id="search-form">
+      <input type="text" class="search-input" id="search-input" placeholder="YouTube曲名検索 または URLを貼付" autocomplete="off">
+      <button type="submit" class="search-btn" id="search-submit">検索 / 追加</button>
+    </form>
+
+    <label class="local-upload-bar" id="local-drop-zone">
+      <span>📁 端末の音楽ファイルを追加（MP3 / M4A / WAV / FLAC）</span>
+      <input type="file" id="local-file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden>
+    </label>
+
+    <div class="search-results" id="search-results"></div>
+    <div class="playlist-box" id="playlist-box"></div>
+  </div>
+
+  <!-- Skins / Gacha / Shop Modal -->
+  <div class="modal-backdrop" id="skins-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎨 カスタム ＆ コインショップ</h2>
+        <button type="button" class="modal-close" data-close="skins-modal">✕</button>
+      </div>
+      <div class="modal-tabs">
+        <button type="button" class="tab-btn active" data-tab="closet">スキン(<span id="owned-count">4</span>/32)</button>
+        <button type="button" class="tab-btn" data-tab="gacha">🔮 ガチャ</button>
+        <button type="button" class="tab-btn" data-tab="shop">🛍 ショップ</button>
+      </div>
+      <div class="modal-body" id="tab-closet">
+        <div class="filter-bar" id="filter-bar">
+          <button type="button" class="filter-chip active" data-rar="ALL">ALL</button>
+          <button type="button" class="filter-chip" data-rar="N">N</button>
+          <button type="button" class="filter-chip" data-rar="R">R</button>
+          <button type="button" class="filter-chip" data-rar="SR">SR</button>
+          <button type="button" class="filter-chip" data-rar="UR">UR</button>
+          <button type="button" class="filter-chip" data-rar="LR">LR</button>
+        </div>
+        <div class="skin-grid" id="skin-grid"></div>
+      </div>
+      <div class="modal-body" id="tab-gacha" style="display:none;">
+        <div class="gacha-stage">
+          <div style="text-align:center;margin-bottom:6px;">
+            <span style="font-size:12px;color:#94a3b8;">所持コイン: <strong style="color:#facc15;" id="gacha-coins">500</strong></span>
+          </div>
+          <div class="gacha-capsule" id="gacha-cap">🔮</div>
+          <div style="font-size:11px;color:#cbd5e1;margin-bottom:10px;">
+            排出率: N 42% / R 30% / SR 18% / UR 8% / LR 2%<br>
+            <span style="color:#f472b6;font-weight:700;">10連はSR以上1枠確定！</span>（重複はコイン還元）
+          </div>
+          <div class="gacha-btns">
+            <button type="button" class="pull-btn" id="btn-pull-1">1回ガチャ<br>100 COINS</button>
+            <button type="button" class="pull-btn ten" id="btn-pull-10">10連ガチャ<br>900 COINS</button>
+          </div>
+          <div class="gacha-results" id="gacha-results"></div>
+        </div>
+      </div>
+      <div class="modal-body" id="tab-shop" style="display:none;">
+        <div style="text-align:center;margin-bottom:10px;font-size:12px;color:#94a3b8;">
+          余ったコインで音・演出・ランクを強化！ 所持: <strong style="color:#facc15;" id="shop-coins">500</strong> ¥
+        </div>
+        <div id="shop-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Achievements Modal -->
+  <div class="modal-backdrop" id="ach-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🏆 実績ミッション</h2>
+        <button type="button" class="modal-close" data-close="ach-modal">✕</button>
+      </div>
+      <div class="modal-body" id="ach-list"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <audio id="local-audio" preload="metadata"></audio>
+
+<script>
+(() => {
+  const memStore = {};
+  const Store = {
+    get(k, def) {
+      try { const v = localStorage.getItem(k); return v !== null ? JSON.parse(v) : def; }
+      catch (e) { return k in memStore ? memStore[k] : def; }
+    },
+    set(k, v) {
+      memStore[k] = v;
+      try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
+    }
+  };
+
+  // IndexedDB for Persistent Local Audio Files
+  const localBlobCache = new Map();
+  let audioDB = null;
+  function openAudioDB() {
+    return new Promise((resolve) => {
+      if (!window.indexedDB) return resolve(null);
+      try {
+        const req = indexedDB.open('SonicYT_LocalAudioDB', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+        };
+        req.onsuccess = () => { audioDB = req.result; resolve(audioDB); };
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  async function saveLocalBlob(id, blob) {
+    localBlobCache.set(id, blob);
+    const db = audioDB || await openAudioDB();
+    if (!db) return;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put(blob, id);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (e) { resolve(false); }
+    });
+  }
+  async function loadLocalBlob(id) {
+    if (localBlobCache.has(id)) return localBlobCache.get(id);
+    const db = audioDB || await openAudioDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get(id);
+        req.onsuccess = () => {
+          if (req.result) localBlobCache.set(id, req.result);
+          resolve(req.result || null);
+        };
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+  }
+  async function deleteLocalBlob(id) {
+    localBlobCache.delete(id);
+    const db = audioDB || await openAudioDB();
+    if (!db) return;
+    try {
+      const tx = db.transaction('files', 'readwrite');
+      tx.objectStore('files').delete(id);
+    } catch (e) {}
+  }
+
+  // All 32 Hardware Skins
+  const SKINS = [
+    { id: 'silver', name: 'Classic Silver', rar: 'N', body: 'linear-gradient(145deg,#e2e8f0,#94a3b8)', border: '#64748b', ink: '#1e293b', lcd: '#0f172a', fg: '#38bdf8', wheel: 'radial-gradient(circle at 35% 30%,#f8fafc,#cbd5e1)', btn: '#f1f5f9', bfg: '#0f172a' },
+    { id: 'black', name: 'Stealth Black', rar: 'N', body: 'linear-gradient(145deg,#334155,#0f172a)', border: '#475569', ink: '#e2e8f0', lcd: '#090d16', fg: '#22d3ee', wheel: 'radial-gradient(circle at 35% 30%,#334155,#1e293b)', btn: '#334155', bfg: '#f8fafc' },
+    { id: 'blue', name: 'Walkman Blue', rar: 'N', body: 'linear-gradient(145deg,#2563eb,#1e3a8a)', border: '#60a5fa', ink: '#eff6ff', lcd: '#081229', fg: '#60a5fa', wheel: 'radial-gradient(circle at 35% 30%,#dbeafe,#93c5fd)', btn: '#dbeafe', bfg: '#1e3a8a' },
+    { id: 'crimson', name: 'Retro Crimson', rar: 'N', body: 'linear-gradient(145deg,#dc2626,#7f1d1d)', border: '#f87171', ink: '#fef2f2', lcd: '#1a0606', fg: '#fca5a5', wheel: 'radial-gradient(circle at 35% 30%,#fee2e2,#fca5a5)', btn: '#fee2e2', bfg: '#7f1d1d' },
+    { id: 'mint', name: 'Mint Soda', rar: 'N', body: 'linear-gradient(145deg,#6ee7b7,#10b981)', border: '#a7f3d0', ink: '#064e3b', lcd: '#042f2e', fg: '#5eead4', wheel: 'radial-gradient(circle at 35% 30%,#ecfdf5,#a7f3d0)', btn: '#ecfdf5', bfg: '#065f46' },
+    { id: 'peach', name: 'Peach Milk', rar: 'N', body: 'linear-gradient(145deg,#fda4af,#fb7185)', border: '#fecdd3', ink: '#4c0519', lcd: '#260812', fg: '#fda4af', wheel: 'radial-gradient(circle at 35% 30%,#fff1f2,#fecdd3)', btn: '#fff1f2', bfg: '#881337' },
+    { id: 'lemon', name: 'Lemonade Pop', rar: 'N', body: 'linear-gradient(145deg,#fde047,#eab308)', border: '#fef08a', ink: '#422006', lcd: '#1c1917', fg: '#fde047', wheel: 'radial-gradient(circle at 35% 30%,#fefce8,#fef08a)', btn: '#fefce8', bfg: '#713f12' },
+    { id: 'snow', name: 'Snow White', rar: 'N', body: 'linear-gradient(145deg,#ffffff,#e2e8f0)', border: '#cbd5e1', ink: '#334155', lcd: '#0f172a', fg: '#a5f3fc', wheel: 'radial-gradient(circle at 35% 30%,#ffffff,#f1f5f9)', btn: '#ffffff', bfg: '#334155' },
+
+    { id: 'famicom', name: 'Famicom Classic', rar: 'R', body: 'linear-gradient(180deg,#f5f5dc 0%,#e7e5d0 46%,#881337 47%,#701a2e 100%)', border: '#d97706', ink: '#451a03', lcd: '#1c1008', fg: '#fbbf24', wheel: 'radial-gradient(circle at 35% 30%,#fbbf24,#b45309)', btn: '#1c1917', bfg: '#fde68a' },
+    { id: 'gameboy', name: 'GameBoy DMG', rar: 'R', body: 'linear-gradient(145deg,#d6d3d1,#a8a29e)', border: '#78716c', ink: '#312e81', lcd: '#8bac0f', fg: '#0f380f', wheel: 'radial-gradient(circle at 35% 30%,#9f1239,#881337)', btn: '#44403c', bfg: '#e7e5e4' },
+    { id: 'wood', name: 'Woodgrain Walnut', rar: 'R', body: 'repeating-linear-gradient(90deg,#78350f 0px,#92400e 6px,#451a03 12px)', border: '#b45309', ink: '#fef3c7', lcd: '#1a0f07', fg: '#fbbf24', wheel: 'radial-gradient(circle at 35% 30%,#d97706,#78350f)', btn: '#fef3c7', bfg: '#451a03' },
+    { id: 'carbon', name: 'Carbon Fiber', rar: 'R', body: 'repeating-linear-gradient(45deg,#18181b 0px,#18181b 4px,#27272a 4px,#27272a 8px)', border: '#52525b', ink: '#f4f4f5', lcd: '#09090b', fg: '#ef4444', wheel: 'radial-gradient(circle at 35% 30%,#3f3f46,#18181b)', btn: '#27272a', bfg: '#f87171' },
+    { id: 'copper', name: 'Brushed Copper', rar: 'R', body: 'linear-gradient(145deg,#ea580c,#9a3412,#7c2d12)', border: '#fdba74', ink: '#ffedd5', lcd: '#1c0d06', fg: '#fb923c', wheel: 'radial-gradient(circle at 35% 30%,#fed7aa,#c2410c)', btn: '#ffedd5', bfg: '#7c2d12' },
+    { id: 'denim', name: 'Denim Stitch', rar: 'R', body: 'linear-gradient(145deg,#1d4ed8,#1e3a8a)', border: '#f59e0b', ink: '#fef3c7', lcd: '#0a1633', fg: '#93c5fd', wheel: 'radial-gradient(circle at 35% 30%,#3b82f6,#1e40af)', btn: '#f59e0b', bfg: '#1e1b4b' },
+    { id: 'camo', name: 'Military Camo', rar: 'R', body: 'radial-gradient(circle at 20% 30%,#4d7c0f 20%,transparent 21%),radial-gradient(circle at 75% 65%,#3f6212 28%,transparent 29%),linear-gradient(135deg,#365314,#713f12)', border: '#84cc16', ink: '#ecfccb', lcd: '#0d1705', fg: '#a3e635', wheel: 'radial-gradient(circle at 35% 30%,#65a30d,#365314)', btn: '#3f6212', bfg: '#ecfccb' },
+    { id: 'sakura', name: 'Sakura Blossom', rar: 'R', body: 'linear-gradient(145deg,#fbcfe8,#f472b6,#db2777)', border: '#fce7f3', ink: '#831843', lcd: '#290717', fg: '#f9a8d4', wheel: 'radial-gradient(circle at 35% 30%,#fdf2f8,#f9a8d4)', btn: '#fdf2f8', bfg: '#9d174d' },
+
+    { id: 'skel_purple', name: 'Skeleton Purple', rar: 'SR', body: 'linear-gradient(145deg,rgba(126,34,206,0.72),rgba(76,29,149,0.82))', border: '#c084fc', ink: '#f3e8ff', lcd: '#130724', fg: '#d8b4fe', wheel: 'radial-gradient(circle at 35% 30%,rgba(192,132,252,0.7),rgba(88,28,135,0.85))', btn: 'rgba(216,180,254,0.85)', bfg: '#3b0764', skel: 0.9, pcb: '#c084fc' },
+    { id: 'skel_glacier', name: 'Skeleton Glacier', rar: 'SR', body: 'linear-gradient(145deg,rgba(14,165,233,0.68),rgba(3,105,161,0.8))', border: '#7dd3fc', ink: '#e0f2fe', lcd: '#061826', fg: '#7dd3fc', wheel: 'radial-gradient(circle at 35% 30%,rgba(186,230,253,0.72),rgba(2,132,199,0.85))', btn: 'rgba(224,242,254,0.85)', bfg: '#0c4a6e', skel: 0.9, pcb: '#38bdf8' },
+    { id: 'skel_smoke', name: 'Skeleton Smoke', rar: 'SR', body: 'linear-gradient(145deg,rgba(51,65,85,0.72),rgba(15,23,42,0.85))', border: '#94a3b8', ink: '#f1f5f9', lcd: '#070b12', fg: '#34d399', wheel: 'radial-gradient(circle at 35% 30%,rgba(100,116,139,0.72),rgba(30,41,59,0.88))', btn: 'rgba(51,65,85,0.88)', bfg: '#f8fafc', skel: 0.92, pcb: '#34d399' },
+    { id: 'skel_emerald', name: 'Skeleton Emerald', rar: 'SR', body: 'linear-gradient(145deg,rgba(5,150,105,0.7),rgba(6,78,59,0.84))', border: '#6ee7b7', ink: '#ecfdf5', lcd: '#031c15', fg: '#6ee7b7', wheel: 'radial-gradient(circle at 35% 30%,rgba(110,231,183,0.7),rgba(4,120,87,0.85))', btn: 'rgba(209,250,229,0.85)', bfg: '#064e3b', skel: 0.9, pcb: '#fde047' },
+    { id: 'cyber2099', name: 'Cyberpunk 2099', rar: 'SR', body: 'linear-gradient(135deg,#facc15 0%,#eab308 65%,#0284c7 100%)', border: '#22d3ee', ink: '#090d16', lcd: '#050b14', fg: '#22d3ee', wheel: 'radial-gradient(circle at 35% 30%,#22d3ee,#0284c7)', btn: '#090d16', bfg: '#facc15' },
+    { id: 'vaporwave', name: 'Vaporwave Sunset', rar: 'SR', body: 'linear-gradient(180deg,#f43f5e 0%,#c026d3 52%,#2563eb 100%)', border: '#f9a8d4', ink: '#fdf2f8', lcd: '#170624', fg: '#f472b6', wheel: 'radial-gradient(circle at 35% 30%,#67e8f9,#c084fc)', btn: '#fdf2f8', bfg: '#701a75' },
+    { id: 'matrix', name: 'Matrix Terminal', rar: 'SR', body: 'linear-gradient(145deg,#052e16,#020617)', border: '#22c55e', ink: '#4ade80', lcd: '#020d06', fg: '#22c55e', wheel: 'radial-gradient(circle at 35% 30%,#14532d,#052e16)', btn: '#052e16', bfg: '#4ade80' },
+
+    { id: 'gold24k', name: '24K Pure Gold', rar: 'UR', body: 'linear-gradient(135deg,#fef08a 0%,#eab308 35%,#ca8a04 65%,#fef08a 100%)', border: '#ffffff', ink: '#422006', lcd: '#171103', fg: '#fde047', wheel: 'radial-gradient(circle at 35% 30%,#fef9c3,#eab308)', btn: '#fef9c3', bfg: '#713f12' },
+    { id: 'holo', name: 'Hologram Prism', rar: 'UR', body: 'linear-gradient(135deg,#f472b6,#facc15,#4ade80,#38bdf8,#c084fc)', border: '#ffffff', ink: '#0f172a', lcd: '#090d16', fg: '#f0abfc', wheel: 'radial-gradient(circle at 35% 30%,#ffffff,#bae6fd)', btn: '#ffffff', bfg: '#1e1b4b', anim: 'holoShift 8s linear infinite' },
+    { id: 'galaxy', name: 'Midnight Galaxy', rar: 'UR', body: 'radial-gradient(circle at 25% 25%,#7e22ce,transparent 45%),radial-gradient(circle at 75% 70%,#0284c7,transparent 50%),#090d16', border: '#c084fc', ink: '#f3e8ff', lcd: '#04060d', fg: '#e879f9', wheel: 'radial-gradient(circle at 35% 30%,#6366f1,#1e1b4b)', btn: '#312e81', bfg: '#f5d0fe' },
+    { id: 'tapedeck', name: 'Studio Tape Deck', rar: 'UR', body: 'linear-gradient(180deg,#57534e,#292524)', border: '#f97316', ink: '#fed7aa', lcd: '#1c1917', fg: '#fb923c', wheel: 'radial-gradient(circle at 35% 30%,#f97316,#9a3412)', btn: '#44403c', bfg: '#fed7aa' },
+    { id: 'street', name: 'Street Sticker', rar: 'UR', body: 'linear-gradient(135deg,#ec4899 0%,#facc15 33%,#10b981 66%,#3b82f6 100%)', border: '#090d16', ink: '#090d16', lcd: '#090d16', fg: '#fde047', wheel: 'radial-gradient(circle at 35% 30%,#facc15,#f97316)', btn: '#090d16', bfg: '#ffffff' },
+    { id: 'crystal', name: 'Crystal Diamond', rar: 'UR', body: 'linear-gradient(145deg,rgba(255,255,255,0.78),rgba(186,230,253,0.68))', border: '#ffffff', ink: '#0f172a', lcd: '#081826', fg: '#e0f2fe', wheel: 'radial-gradient(circle at 35% 30%,rgba(255,255,255,0.9),rgba(125,211,252,0.75))', btn: 'rgba(255,255,255,0.9)', bfg: '#0c4a6e', skel: 0.95, pcb: '#0284c7' },
+
+    { id: 'dragon', name: 'Cyber Dragon', rar: 'LR', body: 'linear-gradient(145deg,#450a0a,#991b1b,#18181b)', border: '#f59e0b', ink: '#fde047', lcd: '#140303', fg: '#fbbf24', wheel: 'radial-gradient(circle at 35% 30%,#f59e0b,#991b1b)', btn: '#7f1d1d', bfg: '#fef08a', anim: 'rgbPulse 3s ease-in-out infinite' },
+    { id: 'astral', name: 'Celestial Astral', rar: 'LR', body: 'linear-gradient(135deg,#1e1b4b 0%,#4c1d95 45%,#0284c7 100%)', border: '#fde047', ink: '#fef9c3', lcd: '#07061a', fg: '#fde047', wheel: 'radial-gradient(circle at 35% 30%,#fef08a,#818cf8)', btn: '#312e81', bfg: '#fef08a', skel: 0.75, pcb: '#fde047', anim: 'rgbPulse 4s ease-in-out infinite' },
+    { id: 'overdrive', name: 'Overdrive Glitch', rar: 'LR', body: 'linear-gradient(135deg,#090d16 0%,#1e1b4b 50%,#090d16 100%)', border: '#f43f5e', ink: '#38bdf8', lcd: '#03050a', fg: '#f43f5e', wheel: 'radial-gradient(circle at 35% 30%,#f43f5e,#38bdf8)', btn: '#1e1b4b', bfg: '#38bdf8', anim: 'rgbPulse 2s ease-in-out infinite' }
+  ];
+
+  // Shop Catalog (Extra Coin Sinks)
+  const SHOP_EQ = [
+    { id: 'classic', name: 'Classic Bars', desc: '標準の縦スペクトラム表示', price: 0 },
+    { id: 'peak', name: 'Peak Hold Pro', desc: '白いピーク点がゆっくり落下するプロ機仕様', price: 300 },
+    { id: 'mirror', name: 'Mirror Wave', desc: '中央から上下に広がる対称ウェーブ', price: 450 },
+    { id: 'rainbow', name: 'Neon Rainbow', desc: '音域ごとに虹色に光るゲーミングEQ', price: 600 }
+  ];
+  const SHOP_SFX = [
+    { id: 'tactile', name: 'Standard Tactile', desc: '標準の物理スイッチ音', price: 0 },
+    { id: 'chiptune', name: '8-Bit Chiptune', desc: 'レトロゲーム機風のピコピコ矩形波', price: 250 },
+    { id: 'mech', name: 'Mechanical Blue', desc: 'カチッと硬質な高級メカニカルクリック', price: 400 },
+    { id: 'synth', name: 'Soft Synth Bell', desc: '心地よく響く丸い電子ベル音', price: 500 }
+  ];
+  const SHOP_DSP = [
+    { id: 'flat', name: 'Flat (Original)', desc: '原音そのままのフラット再生', price: 0 },
+    { id: 'bass', name: 'MEGA BASS', desc: 'ローカル音源の低音をズッシリ強調', price: 400 },
+    { id: 'lofi', name: 'Lo-Fi Cassette', desc: 'ローカル音源を温かみあるカセット風音質に', price: 500 },
+    { id: 'crystal', name: 'Crystal Hi-Res', desc: 'ローカル音源の高音域をクリアに強調', price: 500 }
+  ];
+
+  const ACHIEVEMENTS = [
+    { id: 'first_play', title: '初めての再生', desc: '曲を1回再生する', reward: 100, check: s => s.plays >= 1 },
+    { id: 'search_add', title: 'タイトルディガー', desc: 'YouTube検索またはURLで曲を1曲追加する', reward: 150, check: s => s.searches >= 1 },
+    { id: 'local_add', title: 'マイライブラリ', desc: '端末の音楽ファイルを1曲以上追加する', reward: 150, check: s => s.localAdds >= 1 },
+    { id: 'time_5m', title: '音楽好きの入り口', desc: '累計再生時間が5分に到達', reward: 200, check: s => s.playSec >= 300 },
+    { id: 'time_30m', title: 'ヘビーリスナー', desc: '累計再生時間が30分に到達', reward: 500, check: s => s.playSec >= 1800 },
+    { id: 'time_1h', title: 'オーディオマニア', desc: '累計再生時間が1時間に到達', reward: 1000, check: s => s.playSec >= 3600 },
+    { id: 'skin_6', title: 'コレクター見習い', desc: 'スキンを6種類集める', reward: 200, check: s => s.owned.length >= 6 },
+    { id: 'skin_16', title: 'ハードウェアマニア', desc: 'スキンを16種類集める', reward: 600, check: s => s.owned.length >= 16 },
+    { id: 'skin_32', title: 'コンプリートマスター', desc: '全32種類のスキンを制覇', reward: 3000, check: s => s.owned.length >= 32 },
+    { id: 'gacha_10', title: 'ガチャチャレンジャー', desc: 'ガチャを累計10回引く', reward: 300, check: s => s.pulls >= 10 },
+    { id: 'video_disp', title: 'ミニシアター', desc: 'DISPボタンで液晶映像を表示する', reward: 100, check: s => s.dispUsed }
+  ];
+
+  // Clean out old default 5 NCS tracks once on upgrade while keeping user's own tracks
+  const OLD_DEFAULT_IDS = new Set(['K4DyBUG242c', 'AOeY-nDp7hI', 'bM7SZ5SBzyY', '3nQNiWdeH2Q', 'yJg-Y5byMMw']);
+  let loadedPlaylist = Store.get('syt_pl', []);
+  if (!Store.get('syt_defaults_cleared_v1', false)) {
+    loadedPlaylist = loadedPlaylist.filter(t => !OLD_DEFAULT_IDS.has(t.videoId));
+    Store.set('syt_pl', loadedPlaylist);
+    Store.set('syt_defaults_cleared_v1', true);
+  }
+
+  const state = {
+    coins: Store.get('syt_coins', 500),
+    playSec: Store.get('syt_playSec', 0),
+    coinTickSec: Store.get('syt_coinTick', 0),
+    owned: Store.get('syt_owned', ['silver', 'black', 'blue', 'crimson']),
+    equipped: Store.get('syt_equipped', 'silver'),
+    claimedAch: Store.get('syt_ach', []),
+    plays: Store.get('syt_plays', 0),
+    searches: Store.get('syt_searches', 0),
+    localAdds: Store.get('syt_localAdds', 0),
+    pulls: Store.get('syt_pulls', 0),
+    dispUsed: Store.get('syt_disp', false),
+    playlist: loadedPlaylist,
+    idx: Store.get('syt_idx', 0),
+    vol: Store.get('syt_vol', 80),
+    repeat: Store.get('syt_rep', 'ALL'),
+    shuffle: Store.get('syt_shf', false),
+    soundFx: Store.get('syt_sfx', true),
+    // Shop unlocks
+    ownedEq: Store.get('syt_eq_owned', ['classic']),
+    eqStyle: Store.get('syt_eq_style', 'classic'),
+    ownedSfx: Store.get('syt_sfx_owned', ['tactile']),
+    sfxStyle: Store.get('syt_sfx_style', 'tactile'),
+    ownedDsp: Store.get('syt_dsp_owned', ['flat']),
+    dspMode: Store.get('syt_dsp_mode', 'flat'),
+    tuneRank: Store.get('syt_tune_rank', 1),
+
+    hold: false,
+    menuOpen: false,
+    menuCursor: 0,
+    videoVisible: false,
+    isPlaying: false,
+    activeSource: 'none', // 'yt' | 'local' | 'none'
+    rarFilter: 'ALL'
+  };
+
+  if (state.idx >= state.playlist.length) state.idx = 0;
+
+  function saveState() {
+    Store.set('syt_coins', state.coins);
+    Store.set('syt_playSec', state.playSec);
+    Store.set('syt_coinTick', state.coinTickSec);
+    Store.set('syt_owned', state.owned);
+    Store.set('syt_equipped', state.equipped);
+    Store.set('syt_ach', state.claimedAch);
+    Store.set('syt_plays', state.plays);
+    Store.set('syt_searches', state.searches);
+    Store.set('syt_localAdds', state.localAdds);
+    Store.set('syt_pulls', state.pulls);
+    Store.set('syt_disp', state.dispUsed);
+    Store.set('syt_pl', state.playlist);
+    Store.set('syt_idx', state.idx);
+    Store.set('syt_vol', state.vol);
+    Store.set('syt_rep', state.repeat);
+    Store.set('syt_shf', state.shuffle);
+    Store.set('syt_sfx', state.soundFx);
+    Store.set('syt_eq_owned', state.ownedEq);
+    Store.set('syt_eq_style', state.eqStyle);
+    Store.set('syt_sfx_owned', state.ownedSfx);
+    Store.set('syt_sfx_style', state.sfxStyle);
+    Store.set('syt_dsp_owned', state.ownedDsp);
+    Store.set('syt_dsp_mode', state.dspMode);
+    Store.set('syt_tune_rank', state.tuneRank);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  function getRankTitle(r) {
+    if (r >= 50) return 'LEGENDARY DAC';
+    if (r >= 25) return 'SOUND GOD';
+    if (r >= 15) return 'STUDIO MASTER';
+    if (r >= 10) return 'HI-RES MASTER';
+    if (r >= 5) return 'AUDIOPHILE';
+    if (r >= 2) return 'TUNER';
+    return 'LISTENER';
+  }
+
+  // Web Audio Context (Click SFX + Local Audio Real Analyser & DSP)
+  let audioCtx = null;
+  const localAudio = document.getElementById('local-audio');
+  let localSourceNode = null;
+  let analyserNode = null;
+  let bassFilter = null;
+  let trebleFilter = null;
+  let freqData = null;
+  let currentObjectUrl = null;
+
+  function ensureAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function setupLocalAudioGraph() {
+    if (localSourceNode) return;
+    try {
+      const ctx = ensureAudioCtx();
+      localSourceNode = ctx.createMediaElementSource(localAudio);
+      bassFilter = ctx.createBiquadFilter();
+      bassFilter.type = 'lowshelf';
+      bassFilter.frequency.value = 180;
+
+      trebleFilter = ctx.createBiquadFilter();
+      trebleFilter.type = 'highshelf';
+      trebleFilter.frequency.value = 3400;
+
+      analyserNode = ctx.createAnalyser();
+      analyserNode.fftSize = 64;
+      freqData = new Uint8Array(analyserNode.frequencyBinCount);
+
+      localSourceNode.connect(bassFilter);
+      bassFilter.connect(trebleFilter);
+      trebleFilter.connect(analyserNode);
+      analyserNode.connect(ctx.destination);
+      applyDspPreset();
+    } catch (e) {}
+  }
+
+  function applyDspPreset() {
+    if (!bassFilter || !trebleFilter) return;
+    if (state.dspMode === 'bass') {
+      bassFilter.gain.value = 9;
+      trebleFilter.gain.value = 1;
+    } else if (state.dspMode === 'lofi') {
+      bassFilter.gain.value = -2;
+      trebleFilter.gain.value = -10;
+    } else if (state.dspMode === 'crystal') {
+      bassFilter.gain.value = 1;
+      trebleFilter.gain.value = 8;
+    } else {
+      bassFilter.gain.value = 0;
+      trebleFilter.gain.value = 0;
+    }
+  }
+
+  function playClick(freq = 950, dur = 0.025) {
+    if (!state.soundFx) return;
+    try {
+      const ctx = ensureAudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+
+      if (state.sfxStyle === 'chiptune') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq * 0.9, now);
+        osc.frequency.setValueAtTime(freq * 1.35, now + 0.015);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+        dur = 0.045;
+      } else if (state.sfxStyle === 'mech') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq * 1.8, now);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.014);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.014);
+        dur = 0.015;
+      } else if (state.sfxStyle === 'synth') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 0.75, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.1, now + 0.06);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        dur = 0.07;
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(180, now + dur);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      }
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    } catch (e) {}
+  }
+
+  function applySkin(skinId) {
+    const s = SKINS.find(x => x.id === skinId) || SKINS[0];
+    state.equipped = s.id;
+    const r = document.documentElement.style;
+    r.setProperty('--body-bg', s.body);
+    r.setProperty('--body-border', s.border);
+    r.setProperty('--text-ink', s.ink);
+    r.setProperty('--lcd-bg', s.lcd);
+    r.setProperty('--lcd-fg', s.fg);
+    r.setProperty('--eq-top', s.fg);
+    r.setProperty('--eq-mid', s.fg);
+    r.setProperty('--eq-bot', s.fg);
+    r.setProperty('--wheel-bg', s.wheel);
+    r.setProperty('--btn-bg', s.btn);
+    r.setProperty('--btn-fg', s.bfg);
+    r.setProperty('--wheel-fg', s.bfg);
+    r.setProperty('--center-bg', s.btn);
+    r.setProperty('--accent', s.fg);
+    r.setProperty('--skeleton-opacity', s.skel || 0);
+    r.setProperty('--pcb-tint', s.pcb || '#10b981');
+    r.setProperty('--special-anim', s.anim || 'none');
+    document.getElementById('skin-label').textContent = s.name;
+    saveState();
+  }
+
+  // EQ Visualizer
+  const eqContainer = document.getElementById('eq-bars');
+  const EQ_COLS = 16, EQ_ROWS = 9;
+  const eqCols = [];
+  const peakHeights = new Array(EQ_COLS).fill(1);
+  for (let c = 0; c < EQ_COLS; c++) {
+    const col = document.createElement('div');
+    col.className = 'eq-col';
+    const segs = [];
+    for (let r = 0; r < EQ_ROWS; r++) {
+      const seg = document.createElement('div');
+      seg.className = 'eq-seg';
+      col.appendChild(seg);
+      segs.push(seg);
+    }
+    eqContainer.appendChild(col);
+    eqCols.push(segs);
+  }
+
+  const RAINBOW_COLORS = ['#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#14b8a6','#06b6d4','#0ea5e9','#3b82f6','#6366f1','#8b5cf6','#a855f7','#d946ef','#ec4899'];
+
+  function updateEQ() {
+    let realLevels = null;
+    if (state.isPlaying && state.activeSource === 'local' && analyserNode && freqData) {
+      analyserNode.getByteFrequencyData(freqData);
+      realLevels = [];
+      for (let c = 0; c < EQ_COLS; c++) {
+        const val = freqData[Math.min(freqData.length - 1, Math.floor(c * 1.4))] || 0;
+        realLevels.push(Math.max(1, Math.min(EQ_ROWS, Math.round((val / 255) * EQ_ROWS))));
+      }
+    }
+
+    for (let c = 0; c < EQ_COLS; c++) {
+      let level = 1;
+      if (state.isPlaying) {
+        level = realLevels
+          ? realLevels[c]
+          : Math.max(1, Math.min(EQ_ROWS, Math.floor((Math.sin(Date.now() * 0.008 + c * 0.7) * 0.5 + 0.5) * EQ_ROWS * (0.45 + Math.random() * 0.6))));
+      }
+
+      if (level >= peakHeights[c]) peakHeights[c] = level;
+      else peakHeights[c] = Math.max(1, peakHeights[c] - 0.35);
+
+      for (let r = 0; r < EQ_ROWS; r++) {
+        const seg = eqCols[c][r];
+        seg.className = 'eq-seg';
+        seg.style.background = '';
+        seg.style.boxShadow = '';
+
+        let lit = false;
+        if (state.eqStyle === 'mirror') {
+          const mid = Math.floor(EQ_ROWS / 2);
+          const half = Math.ceil(level / 2);
+          lit = Math.abs(r - mid) < half;
+        } else {
+          lit = r < level;
+        }
+
+        if (lit) {
+          if (state.eqStyle === 'rainbow') {
+            seg.style.background = RAINBOW_COLORS[c];
+            seg.style.boxShadow = `0 0 4px ${RAINBOW_COLORS[c]}`;
+          } else {
+            seg.classList.add(r >= 7 ? 'on-top' : r >= 4 ? 'on-mid' : 'on-bot');
+          }
+        }
+        if (state.eqStyle === 'peak' && r === Math.min(EQ_ROWS - 1, Math.floor(peakHeights[c]))) {
+          seg.classList.add('peak');
+        }
+      }
+    }
+  }
+
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+  function fmtHMS(total) {
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
+  }
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  function renderHUD() {
+    document.getElementById('coin-display').textContent = state.coins.toLocaleString();
+    document.getElementById('gacha-coins').textContent = state.coins.toLocaleString();
+    document.getElementById('shop-coins').textContent = state.coins.toLocaleString();
+    document.getElementById('time-display').textContent = fmtHMS(state.playSec);
+    document.getElementById('coin-prog-fill').style.width = ((state.coinTickSec / 60) * 100) + '%';
+    document.getElementById('btn-sound').textContent = state.soundFx ? '🔊' : '🔇';
+    document.getElementById('owned-count').textContent = state.owned.length;
+    document.getElementById('skin-serial').textContent = `RANK ${state.tuneRank} • ${getRankTitle(state.tuneRank)}`;
+  }
+
+  function renderLCD() {
+    const hasTracks = state.playlist.length > 0;
+    const track = hasTracks ? state.playlist[state.idx] : null;
+    document.getElementById('lcd-track-num').textContent = hasTracks
+      ? `TRACK ${String(state.idx + 1).padStart(2, '0')} / ${String(state.playlist.length).padStart(2, '0')}`
+      : 'TRACK 00 / 00';
+    document.getElementById('lcd-codec').textContent = !track
+      ? 'EMPTY'
+      : track.type === 'local'
+        ? (track.format || 'LOCAL')
+        : 'YT-AUDIO';
+    document.getElementById('lcd-vol').textContent = state.vol;
+
+    document.getElementById('lcd-shf').className = state.shuffle ? 'flag-on' : 'flag-dim';
+    const repEl = document.getElementById('lcd-rep');
+    repEl.textContent = state.repeat;
+    repEl.className = state.repeat === 'OFF' ? 'flag-dim' : 'flag-on';
+
+    const titleEl = document.getElementById('lcd-title');
+    const boxEl = document.getElementById('marquee-box');
+    titleEl.textContent = track ? track.title : 'NO TRACKS';
+    titleEl.classList.remove('scrolling');
+    requestAnimationFrame(() => {
+      const diff = titleEl.scrollWidth - boxEl.clientWidth;
+      if (diff > 4) {
+        titleEl.style.setProperty('--scroll-dist', `-${diff + 16}px`);
+        titleEl.classList.add('scrolling');
+      }
+    });
+    document.getElementById('lcd-artist').textContent = track
+      ? (track.artist || (track.type === 'local' ? 'Local File' : 'YouTube'))
+      : '下の検索 または 端末ファイルから曲を追加';
+    document.getElementById('lcd-state').textContent = state.isPlaying ? '▶ PLAY' : '■ STOP';
+    document.getElementById('btn-play').textContent = state.isPlaying ? '❚❚' : '▶';
+    if (!hasTracks) {
+      document.getElementById('lcd-cur').textContent = '00:00';
+      document.getElementById('lcd-dur').textContent = '00:00';
+      document.getElementById('seek-fill').style.width = '0%';
+      document.getElementById('lcd-status-mid').textContent = 'ADD TRACKS';
+    }
+  }
+
+  function renderPlaylistUI() {
+    const box = document.getElementById('playlist-box');
+    const lcdList = document.getElementById('lcd-list-view');
+    document.getElementById('pl-count').textContent = `${state.playlist.length}曲`;
+    box.innerHTML = '';
+    lcdList.innerHTML = '';
+
+    if (!state.playlist.length) {
+      box.innerHTML = `<div class="pl-empty">プレイリストは空です<br>上のYouTube検索 または「端末の音楽ファイルを追加」から曲を入れてください</div>`;
+      lcdList.innerHTML = `<div class="lcd-list-item">NO TRACKS IN LIST</div>`;
+      return;
+    }
+
+    state.playlist.forEach((tr, i) => {
+      const isLoc = tr.type === 'local';
+      const row = document.createElement('div');
+      row.className = 'pl-row' + (i === state.idx ? ' active' : '');
+      row.innerHTML = `
+        <span class="pl-idx">${i === state.idx ? '▶' : String(i + 1).padStart(2, '0')}</span>
+        <span class="pl-tag ${isLoc ? 'loc' : 'yt'}">${isLoc ? (tr.format || 'FILE') : 'YT'}</span>
+        <div class="pl-meta">
+          <div class="pl-title">${escapeHtml(tr.title)}</div>
+          <div class="pl-artist">${escapeHtml(tr.artist || (isLoc ? 'Local Audio' : 'YouTube'))}</div>
+        </div>
+        <button type="button" class="pl-del" data-del="${i}" title="削除">✕</button>
+      `;
+      row.addEventListener('click', (e) => {
+        if (e.target.closest('.pl-del')) return;
+        playTrackAt(i, true);
+      });
+      box.appendChild(row);
+
+      const item = document.createElement('div');
+      item.className = 'lcd-list-item' + (i === state.menuCursor ? ' selected' : '');
+      item.textContent = `${String(i + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
+      item.addEventListener('click', () => {
+        state.menuCursor = i;
+        state.menuOpen = false;
+        toggleMenuUI();
+        playTrackAt(i, true);
+      });
+      lcdList.appendChild(item);
+    });
+
+    box.querySelectorAll('.pl-del').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const delIdx = Number(btn.dataset.del);
+        const removed = state.playlist.splice(delIdx, 1)[0];
+        if (removed && removed.type === 'local' && removed.localId) {
+          deleteLocalBlob(removed.localId);
+        }
+        if (delIdx === state.idx) stopAllPlayback();
+        if (state.idx >= state.playlist.length) state.idx = Math.max(0, state.playlist.length - 1);
+        saveState();
+        renderPlaylistUI();
+        renderLCD();
+      });
+    });
+  }
+
+  // Local Audio Upload Handler
+  async function handleLocalFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name));
+    if (!files.length) {
+      showToast('音声ファイル（MP3 / M4A / WAV等）を選択してください');
+      return;
+    }
+    const startIdx = state.playlist.length;
+    for (const file of files) {
+      const localId = 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
+      const format = extMatch ? extMatch[1].toUpperCase().slice(0, 4) : 'AUDIO';
+      const cleanName = file.name.replace(/\.[^/.]+$/, '');
+      await saveLocalBlob(localId, file);
+      state.playlist.push({
+        type: 'local',
+        localId,
+        title: cleanName,
+        artist: `LOCAL • ${(file.size / (1024 * 1024)).toFixed(1)}MB`,
+        format
+      });
+      state.localAdds++;
+    }
+    saveState();
+    checkAchievements();
+    renderPlaylistUI();
+    showToast(`📁 ${files.length}曲のローカルファイルを追加しました`);
+    if (startIdx === 0 || !state.isPlaying) {
+      playTrackAt(startIdx, true);
+    }
+  }
+
+  const localInput = document.getElementById('local-file-input');
+  localInput.addEventListener('change', (e) => {
+    handleLocalFiles(e.target.files);
+    localInput.value = '';
+  });
+
+  const dropZone = document.getElementById('local-drop-zone');
+  dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    handleLocalFiles(e.dataTransfer.files);
+  });
+
+  // Local HTML5 Audio Events
+  localAudio.addEventListener('play', () => {
+    if (state.activeSource === 'local') {
+      state.isPlaying = true;
+      document.getElementById('lcd-status-mid').textContent = state.dspMode === 'flat' ? 'LOCAL PLAY' : `DSP: ${state.dspMode.toUpperCase()}`;
+      renderLCD();
+    }
+  });
+  localAudio.addEventListener('pause', () => {
+    if (state.activeSource === 'local') {
+      state.isPlaying = false;
+      document.getElementById('lcd-status-mid').textContent = 'PAUSED';
+      renderLCD();
+    }
+  });
+  localAudio.addEventListener('ended', () => {
+    if (state.activeSource === 'local') handleTrackEnded();
+  });
+
+  // Real YouTube Search Engine
+  function extractYouTubeId(text) {
+    const t = text.trim();
+    if (/^[a-zA-Z0-9_-]{11}$/.test(t)) return t;
+    const m = t.match(/(?:v=|\/embed\/|\/shorts\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    return m ? m[1] : null;
+  }
+
+  function extractYtInitialData(html) {
+    const markers = ['var ytInitialData = ', 'window["ytInitialData"] = ', 'ytInitialData = '];
+    for (const marker of markers) {
+      const start = html.indexOf(marker);
+      if (start === -1) continue;
+      let i = start + marker.length;
+      while (i < html.length && html[i] !== '{') i++;
+      if (i >= html.length) continue;
+      let depth = 0, inStr = false, esc = false;
+      for (let j = i; j < html.length; j++) {
+        const ch = html[j];
+        if (inStr) {
+          if (esc) esc = false;
+          else if (ch === '\\') esc = true;
+          else if (ch === '"') inStr = false;
+        } else {
+          if (ch === '"') inStr = true;
+          else if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) {
+              try { return JSON.parse(html.slice(i, j + 1)); }
+              catch (e) { break; }
+            }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function collectVideoRenderers(obj, out = [], seen = new Set()) {
+    if (!obj || typeof obj !== 'object' || out.length >= 16) return out;
+    if (Array.isArray(obj)) {
+      for (const item of obj) collectVideoRenderers(item, out, seen);
+      return out;
+    }
+    const v = obj.videoRenderer || obj.compactVideoRenderer;
+    if (v && v.videoId && !seen.has(v.videoId)) {
+      seen.add(v.videoId);
+      const title = (v.title?.runs ? v.title.runs.map(r => r.text).join('') : v.title?.simpleText) || '';
+      const artist = v.ownerText?.runs?.[0]?.text || v.longBylineText?.runs?.[0]?.text || v.shortBylineText?.runs?.[0]?.text || 'YouTube';
+      const duration = v.lengthText?.simpleText || '';
+      if (title) {
+        out.push({ videoId: v.videoId, title, artist, duration, thumb: `https://i.ytimg.com/vi/${v.videoId}/mqdefault.jpg` });
+      }
+    }
+    for (const k of Object.keys(obj)) {
+      if (k === 'videoRenderer' || k === 'compactVideoRenderer') continue;
+      const val = obj[k];
+      if (val && typeof val === 'object') collectVideoRenderers(val, out, seen);
+    }
+    return out;
+  }
+
+  function parseYouTubeSearchHTML(html) {
+    if (!html || html.length < 1000) return [];
+    const data = extractYtInitialData(html);
+    if (data) {
+      const list = collectVideoRenderers(data);
+      if (list.length) return list;
+    }
+    const list = [], seen = new Set();
+    const re = /"videoId":"([a-zA-Z0-9_-]{11})"[\s\S]{0,600}?"title":\{"runs":\[\{"text":"([^"]+)"\}\]/g;
+    let m;
+    while ((m = re.exec(html)) && list.length < 14) {
+      if (!seen.has(m[1])) {
+        seen.add(m[1]);
+        list.push({ videoId: m[1], title: m[2].replace(/\\u0026/g, '&').replace(/\\"/g, '"'), artist: 'YouTube', duration: '', thumb: `https://i.ytimg.com/vi/${m[1]}/mqdefault.jpg` });
+      }
+    }
+    return list;
+  }
+
+  async function fetchText(url, ms = 5500) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } catch (e) { clearTimeout(t); throw e; }
+  }
+
+  function firstSuccess(promises) {
+    return new Promise((resolve, reject) => {
+      let rejected = 0;
+      const total = promises.length;
+      if (!total) return reject(new Error('No sources'));
+      promises.forEach(p => {
+        Promise.resolve(p).then(val => {
+          if (Array.isArray(val) && val.length > 0) resolve(val);
+          else { rejected++; if (rejected === total) reject(new Error('All empty')); }
+        }).catch(() => { rejected++; if (rejected === total) reject(new Error('All failed')); });
+      });
+    });
+  }
+
+  async function searchYouTubeReal(query) {
+    const q = encodeURIComponent(query);
+    const ytSearchUrl = `https://www.youtube.com/results?search_query=${q}&hl=ja&gl=JP`;
+    const encYt = encodeURIComponent(ytSearchUrl);
+
+    const tasks = [
+      fetchText(`https://api.allorigins.win/get?url=${encYt}`, 6000).then(txt => parseYouTubeSearchHTML(JSON.parse(txt).contents || '')),
+      fetchText(`https://api.codetabs.com/v1/proxy?quest=${encYt}`, 6000).then(html => parseYouTubeSearchHTML(html)),
+      fetchText(`https://corsproxy.io/?url=${encYt}`, 6000).then(html => parseYouTubeSearchHTML(html)),
+      ...['https://inv.nadeko.net', 'https://inv.perditum.com', 'https://invidious.nerdvpn.de'].map(host =>
+        fetchText(`${host}/api/v1/search?q=${q}&type=video`, 4500).then(txt => {
+          const arr = JSON.parse(txt);
+          if (!Array.isArray(arr)) return [];
+          return arr.filter(x => x.videoId).slice(0, 14).map(x => ({
+            videoId: x.videoId, title: x.title, artist: x.author || 'YouTube',
+            duration: x.lengthSeconds ? fmtTime(x.lengthSeconds) : '',
+            thumb: `https://i.ytimg.com/vi/${x.videoId}/mqdefault.jpg`
+          }));
+        })
+      ),
+      fetchText(`https://api.piped.private.coffee/search?q=${q}&filter=videos`, 4500).then(txt => {
+        const d = JSON.parse(txt);
+        if (!d || !Array.isArray(d.items)) return [];
+        return d.items.filter(x => x.url && x.url.includes('v=')).slice(0, 14).map(x => {
+          const vid = x.url.split('v=')[1].slice(0, 11);
+          return { videoId: vid, title: x.title, artist: x.uploaderName || 'YouTube', duration: x.duration ? fmtTime(x.duration) : '', thumb: `https://i.ytimg.com/vi/${vid}/mqdefault.jpg` };
+        });
+      })
+    ];
+    try { return await firstSuccess(tasks); }
+    catch (e) { return []; }
+  }
+
+  // YouTube IFrame Player API
+  let ytPlayer = null;
+  let ytReady = false;
+  let pendingPlay = false;
+
+  const ytScript = document.createElement('script');
+  ytScript.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(ytScript);
+
+  window.onYouTubeIframeAPIReady = function () {
+    ytPlayer = new YT.Player('yt-player', {
+      height: '100%',
+      width: '100%',
+      playerVars: {
+        autoplay: 0, controls: 1, disablekb: 1, fs: 0,
+        iv_load_policy: 3, modestbranding: 1, playsinline: 1, rel: 0
+      },
+      events: {
+        onReady: () => {
+          ytReady = true;
+          ytPlayer.setVolume(state.vol);
+          if (pendingPlay && state.playlist.length) {
+            pendingPlay = false;
+            playTrackAt(state.idx, true);
+          }
+        },
+        onStateChange: (e) => {
+          if (state.activeSource !== 'yt') return;
+          if (e.data === YT.PlayerState.PLAYING) {
+            state.isPlaying = true;
+            document.getElementById('lcd-status-mid').textContent = 'NOW PLAYING';
+            renderLCD();
+          } else if (e.data === YT.PlayerState.PAUSED) {
+            state.isPlaying = false;
+            document.getElementById('lcd-status-mid').textContent = 'PAUSED';
+            renderLCD();
+          } else if (e.data === YT.PlayerState.ENDED) {
+            handleTrackEnded();
+          } else if (e.data === YT.PlayerState.BUFFERING) {
+            document.getElementById('lcd-status-mid').textContent = 'BUFFERING...';
+          }
+        },
+        onError: (e) => {
+          if (state.activeSource !== 'yt') return;
+          const code = e.data;
+          const tr = state.playlist[state.idx];
+          if (tr && Array.isArray(tr.altIds) && tr.altIds.length > 0) {
+            const nextId = tr.altIds.shift();
+            tr.videoId = nextId;
+            saveState();
+            document.getElementById('lcd-status-mid').textContent = 'ALT SOURCE...';
+            showToast('埋め込み制限のため別音源へ切替中...');
+            ytPlayer.loadVideoById(nextId);
+            ytPlayer.playVideo();
+            return;
+          }
+          state.isPlaying = false;
+          renderLCD();
+          document.getElementById('lcd-status-mid').textContent = code === 101 || code === 150 ? 'EMBED BLOCKED' : `ERR ${code}`;
+          showToast(code === 101 || code === 150 ? '外部再生禁止の動画です。別候補を選んでください' : `再生エラー(${code})`);
+        }
+      }
+    });
+  };
+
+  function stopAllPlayback() {
+    state.isPlaying = false;
+    state.activeSource = 'none';
+    try { localAudio.pause(); } catch (e) {}
+    try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
+  }
+
+  async function playTrackAt(index, autoplay = true) {
+    if (!state.playlist.length) {
+      showToast('プレイリストが空です。曲を追加してください');
+      return;
+    }
+    state.idx = (index + state.playlist.length) % state.playlist.length;
+    const tr = state.playlist[state.idx];
+    saveState();
+    renderLCD();
+    renderPlaylistUI();
+
+    // Branch 1: Local Audio File
+    if (tr.type === 'local') {
+      try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
+      state.activeSource = 'local';
+      if (state.videoVisible) {
+        state.videoVisible = false;
+        document.getElementById('yt-stage').classList.remove('video-visible');
+      }
+      const blob = await loadLocalBlob(tr.localId);
+      if (!blob) {
+        document.getElementById('lcd-status-mid').textContent = 'FILE MISSING';
+        showToast('音声ファイルが見つかりません。再度読み込んでください');
+        return;
+      }
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = URL.createObjectURL(blob);
+      localAudio.src = currentObjectUrl;
+      localAudio.volume = state.vol / 100;
+      setupLocalAudioGraph();
+      if (autoplay) {
+        ensureAudioCtx();
+        localAudio.play().then(() => {
+          state.plays++;
+          checkAchievements();
+          saveState();
+        }).catch(() => {
+          showToast('もう一度 ▶ ボタンを押して再生してください');
+        });
+      }
+      return;
+    }
+
+    // Branch 2: YouTube Track
+    try { localAudio.pause(); } catch (e) {}
+    state.activeSource = 'yt';
+
+    if (!tr.videoId) {
+      document.getElementById('lcd-status-mid').textContent = 'RESOLVING ID...';
+      const found = await searchYouTubeReal(tr.searchQuery || `${tr.title} ${tr.artist || ''}`.trim());
+      if (found.length) {
+        tr.videoId = found[0].videoId;
+        tr.altIds = found.slice(1, 5).map(x => x.videoId);
+        saveState();
+      } else {
+        document.getElementById('lcd-status-mid').textContent = 'NO VIDEO ID';
+        showToast('動画IDを取得できませんでした');
+        return;
+      }
+    }
+
+    if (!ytReady || !ytPlayer) {
+      pendingPlay = autoplay;
+      document.getElementById('lcd-status-mid').textContent = 'LOADING YT...';
+      return;
+    }
+
+    ytPlayer.setVolume(state.vol);
+    if (autoplay) {
+      document.getElementById('lcd-status-mid').textContent = 'LOADING...';
+      ytPlayer.loadVideoById(tr.videoId);
+      ytPlayer.playVideo();
+      state.plays++;
+      checkAchievements();
+      saveState();
+    } else {
+      ytPlayer.cueVideoById(tr.videoId);
+    }
+  }
+
+  function togglePlayPause() {
+    if (!state.playlist.length) {
+      showToast('先に曲を追加してください');
+      return;
+    }
+    const tr = state.playlist[state.idx];
+    if (tr.type === 'local') {
+      if (state.activeSource !== 'local' || !localAudio.src) {
+        playTrackAt(state.idx, true);
+      } else if (localAudio.paused) {
+        ensureAudioCtx();
+        localAudio.play();
+      } else {
+        localAudio.pause();
+      }
+      return;
+    }
+
+    if (!ytReady || !ytPlayer) {
+      pendingPlay = true;
+      showToast('YouTubeプレイヤー準備中...');
+      return;
+    }
+    const st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+    if (state.activeSource === 'yt' && st === YT.PlayerState.PLAYING) {
+      ytPlayer.pauseVideo();
+    } else if (state.activeSource === 'yt' && st === YT.PlayerState.PAUSED) {
+      ytPlayer.playVideo();
+    } else {
+      playTrackAt(state.idx, true);
+    }
+  }
+
+  function nextTrack() {
+    if (!state.playlist.length) return;
+    if (state.shuffle && state.playlist.length > 1) {
+      let r = state.idx;
+      while (r === state.idx) r = Math.floor(Math.random() * state.playlist.length);
+      playTrackAt(r, true);
+    } else {
+      playTrackAt(state.idx + 1, true);
+    }
+  }
+
+  function prevTrack() {
+    if (!state.playlist.length) return;
+    if (state.activeSource === 'local' && localAudio.currentTime > 4) {
+      localAudio.currentTime = 0;
+    } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getCurrentTime() > 4) {
+      ytPlayer.seekTo(0, true);
+    } else {
+      playTrackAt(state.idx - 1, true);
+    }
+  }
+
+  function handleTrackEnded() {
+    if (!state.playlist.length) return;
+    if (state.repeat === 'ONE') {
+      if (state.activeSource === 'local') {
+        localAudio.currentTime = 0;
+        localAudio.play();
+      } else if (ytReady && ytPlayer) {
+        ytPlayer.seekTo(0, true);
+        ytPlayer.playVideo();
+      }
+    } else if (state.repeat === 'ALL' || state.idx < state.playlist.length - 1) {
+      nextTrack();
+    } else {
+      state.isPlaying = false;
+      renderLCD();
+    }
+  }
+
+  function changeVolume(delta) {
+    state.vol = Math.max(0, Math.min(100, state.vol + delta));
+    localAudio.volume = state.vol / 100;
+    if (ytReady && ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(state.vol);
+    saveState();
+    renderLCD();
+  }
+
+  // YouTube Search Form
+  function addTrackAndPlay(trackObj) {
+    state.playlist.push(trackObj);
+    state.searches++;
+    saveState();
+    checkAchievements();
+    renderPlaylistUI();
+    showToast(`追加＆再生: ${trackObj.title}`);
+    playTrackAt(state.playlist.length - 1, true);
+  }
+
+  document.getElementById('search-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const input = document.getElementById('search-input');
+    const raw = input.value.trim();
+    if (!raw) return;
+
+    const directId = extractYouTubeId(raw);
+    if (directId) {
+      const track = { type: 'yt', videoId: directId, title: `YouTube (${directId})`, artist: '取得中...', altIds: [] };
+      addTrackAndPlay(track);
+      input.value = '';
+      fetchText(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${directId}`, 4000)
+        .then(txt => {
+          const d = JSON.parse(txt);
+          if (d.title) {
+            track.title = d.title;
+            track.artist = d.author_name || 'YouTube';
+            saveState();
+            renderLCD();
+            renderPlaylistUI();
+          }
+        }).catch(() => {});
+      return;
+    }
+
+    const resBox = document.getElementById('search-results');
+    resBox.classList.add('open');
+    resBox.innerHTML = `<div class="res-header"><span>🔍 YouTubeから「${escapeHtml(raw)}」を検索中...</span></div>`;
+
+    const results = await searchYouTubeReal(raw);
+    resBox.innerHTML = `
+      <div class="res-header">
+        <span>YouTube検索結果 (${results.length}件)</span>
+        <button type="button" class="res-close" id="close-search-res">✕ 閉じる</button>
+      </div>
+    `;
+
+    if (!results.length) {
+      const fb = document.createElement('div');
+      fb.className = 'fallback-link-box';
+      fb.innerHTML = `
+        <div>検索サーバーが混雑しているため取得できませんでした。少し待って再検索するか、YouTubeから共有URLを貼り付けてください。</div>
+        <a class="fallback-link-btn" href="https://m.youtube.com/results?search_query=${encodeURIComponent(raw)}" target="_blank" rel="noopener">▶ YouTubeで「${escapeHtml(raw)}」を検索</a>
+      `;
+      resBox.appendChild(fb);
+    } else {
+      results.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'res-item';
+        row.innerHTML = `
+          <img class="res-thumb" src="${escapeHtml(item.thumb)}" alt="" onerror="this.style.visibility='hidden'">
+          <div class="res-info">
+            <div class="res-name">${escapeHtml(item.title)}</div>
+            <div class="res-sub">${escapeHtml(item.artist)} ${item.duration ? '• ' + item.duration : ''}</div>
+          </div>
+          <button type="button" class="res-add-btn">▶ 再生</button>
+        `;
+        row.addEventListener('click', () => {
+          const altIds = results.filter((_, j) => j !== idx).slice(0, 4).map(x => x.videoId);
+          addTrackAndPlay({ type: 'yt', videoId: item.videoId, title: item.title, artist: item.artist, altIds });
+          resBox.classList.remove('open');
+          input.value = '';
+        });
+        resBox.appendChild(row);
+      });
+    }
+
+    document.getElementById('close-search-res').addEventListener('click', () => resBox.classList.remove('open'));
+  });
+
+  // Hardware Controls
+  function guardHold() {
+    if (state.hold) {
+      playClick(260, 0.04);
+      showToast('🔒 HOLDロック中（右上のスイッチで解除）');
+      return true;
+    }
+    return false;
+  }
+
+  function toggleMenuUI() {
+    const main = document.getElementById('lcd-main-view');
+    const list = document.getElementById('lcd-list-view');
+    if (state.menuOpen) {
+      state.menuCursor = state.idx;
+      main.classList.add('hidden');
+      list.classList.add('active');
+      renderPlaylistUI();
+    } else {
+      list.classList.remove('active');
+      main.classList.remove('hidden');
+    }
+  }
+
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(1050);
+    state.menuOpen = !state.menuOpen;
+    toggleMenuUI();
+  });
+
+  document.getElementById('btn-disp').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(1100);
+    if (state.activeSource === 'local') {
+      showToast('📁 ローカル楽曲再生中はLCD専用モードです');
+      return;
+    }
+    state.videoVisible = !state.videoVisible;
+    document.getElementById('yt-stage').classList.toggle('video-visible', state.videoVisible);
+    if (state.videoVisible) {
+      state.dispUsed = true;
+      checkAchievements();
+      saveState();
+      showToast('📺 ミニ映像モード ON');
+    } else {
+      showToast('📟 LCD表示モード');
+    }
+  });
+
+  document.getElementById('btn-mode').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(980);
+    if (state.repeat === 'ALL' && !state.shuffle) state.repeat = 'ONE';
+    else if (state.repeat === 'ONE' && !state.shuffle) { state.repeat = 'ALL'; state.shuffle = true; }
+    else if (state.shuffle) { state.shuffle = false; state.repeat = 'OFF'; }
+    else state.repeat = 'ALL';
+    saveState();
+    renderLCD();
+    showToast(`MODE: REP=${state.repeat} / SHF=${state.shuffle ? 'ON' : 'OFF'}`);
+  });
+
+  document.getElementById('btn-up').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(1200);
+    if (state.menuOpen && state.playlist.length) {
+      state.menuCursor = (state.menuCursor - 1 + state.playlist.length) % state.playlist.length;
+      renderPlaylistUI();
+    } else changeVolume(5);
+  });
+
+  document.getElementById('btn-down').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(850);
+    if (state.menuOpen && state.playlist.length) {
+      state.menuCursor = (state.menuCursor + 1) % state.playlist.length;
+      renderPlaylistUI();
+    } else changeVolume(-5);
+  });
+
+  document.getElementById('side-vol-up').addEventListener('click', () => { if (!guardHold()) { playClick(1200); changeVolume(5); } });
+  document.getElementById('side-vol-down').addEventListener('click', () => { if (!guardHold()) { playClick(850); changeVolume(-5); } });
+  document.getElementById('btn-prev').addEventListener('click', () => { if (!guardHold()) { playClick(900); prevTrack(); } });
+  document.getElementById('btn-next').addEventListener('click', () => { if (!guardHold()) { playClick(900); nextTrack(); } });
+
+  document.getElementById('btn-play').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(1150);
+    if (state.menuOpen) {
+      state.menuOpen = false;
+      toggleMenuUI();
+      if (state.playlist.length) playTrackAt(state.menuCursor, true);
+    } else {
+      togglePlayPause();
+    }
+  });
+
+  document.getElementById('seek-bar').addEventListener('click', (e) => {
+    if (guardHold() || !state.playlist.length) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    if (state.activeSource === 'local' && isFinite(localAudio.duration) && localAudio.duration > 0) {
+      localAudio.currentTime = localAudio.duration * ratio;
+    } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getDuration) {
+      const dur = ytPlayer.getDuration();
+      if (dur) ytPlayer.seekTo(dur * ratio, true);
+    }
+  });
+
+  document.getElementById('hold-switch').addEventListener('click', () => {
+    state.hold = !state.hold;
+    document.getElementById('hold-switch').classList.toggle('locked', state.hold);
+    playClick(state.hold ? 650 : 1250);
+    showToast(state.hold ? '🔒 HOLD ON' : '🔓 HOLD OFF');
+  });
+
+  // Skins, Gacha & Coin Shop
+  function renderSkinGrid() {
+    const grid = document.getElementById('skin-grid');
+    grid.innerHTML = '';
+    const list = state.rarFilter === 'ALL' ? SKINS : SKINS.filter(s => s.rar === state.rarFilter);
+
+    list.forEach(s => {
+      const isOwned = state.owned.includes(s.id);
+      const isEq = state.equipped === s.id;
+      const card = document.createElement('div');
+      card.className = 'skin-card' + (isEq ? ' equipped' : '') + (!isOwned ? ' locked' : '');
+      card.innerHTML = `
+        <div class="skin-card-top">
+          <span class="rar-badge rar-${s.rar}">${s.rar}</span>
+          <span style="font-size:10px;color:#94a3b8;">${isEq ? '装備中' : isOwned ? '所持' : '未所持'}</span>
+        </div>
+        <div class="skin-preview" style="background:${s.body};border-color:${s.border};">
+          <div class="skin-mini-lcd" style="background:${s.lcd};box-shadow:inset 0 0 6px ${s.fg};"></div>
+        </div>
+        <div class="skin-card-name">${isOwned ? s.name : '??? (' + s.name + ')'}</div>
+      `;
+      if (isOwned) {
+        card.addEventListener('click', () => {
+          playClick(1100);
+          applySkin(s.id);
+          renderSkinGrid();
+          showToast(`🎨 ${s.name} を装着しました`);
+        });
+      }
+      grid.appendChild(card);
+    });
+  }
+
+  function renderShop() {
+    const box = document.getElementById('shop-content');
+    const buildSection = (title, items, ownedKey, activeKey, onEquip) => {
+      const wrap = document.createElement('div');
+      wrap.innerHTML = `<div class="shop-sec-title">${title}</div>`;
+      items.forEach(it => {
+        const owned = state[ownedKey].includes(it.id);
+        const active = state[activeKey] === it.id;
+        const row = document.createElement('div');
+        row.className = 'shop-item' + (active ? ' active' : '');
+        row.innerHTML = `
+          <div>
+            <div class="shop-name">${it.name}</div>
+            <div class="shop-desc">${it.desc}</div>
+          </div>
+          <button type="button" class="shop-btn ${active ? 'equipped' : owned ? 'equip' : 'buy'}">
+            ${active ? '使用中' : owned ? '切替' : it.price + ' ¥'}
+          </button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          if (active) return;
+          if (!owned) {
+            if (state.coins < it.price) { showToast(`コイン不足（必要: ${it.price} ¥）`); return; }
+            state.coins -= it.price;
+            state[ownedKey].push(it.id);
+            showToast(`🛍 「${it.name}」を購入＆適用しました！`);
+          } else {
+            showToast(`✨ 「${it.name}」に切り替えました`);
+          }
+          state[activeKey] = it.id;
+          if (onEquip) onEquip();
+          saveState();
+          renderHUD();
+          renderShop();
+          playClick(1250);
+        });
+        wrap.appendChild(row);
+      });
+      return wrap;
+    };
+
+    box.innerHTML = '';
+    box.appendChild(buildSection('📊 EQビジュアライザー演出', SHOP_EQ, 'ownedEq', 'eqStyle'));
+    box.appendChild(buildSection('🔘 物理クリック音カスタム', SHOP_SFX, 'ownedSfx', 'sfxStyle'));
+    box.appendChild(buildSection('🎧 音質DSPプリセット（ローカル曲対応）', SHOP_DSP, 'ownedDsp', 'dspMode', () => {
+      applyDspPreset();
+      if (state.activeSource === 'local' && state.isPlaying) {
+        document.getElementById('lcd-status-mid').textContent = state.dspMode === 'flat' ? 'LOCAL PLAY' : `DSP: ${state.dspMode.toUpperCase()}`;
+      }
+    }));
+
+    // Endless Coin Sink: Tuning Rank Up
+    const rankSec = document.createElement('div');
+    rankSec.innerHTML = `<div class="shop-sec-title">👑 オーディオ階級チューニング（上限なし）</div>`;
+    const rankCard = document.createElement('div');
+    rankCard.className = 'rank-card';
+    rankCard.innerHTML = `
+      <div>
+        <div class="shop-name" style="color:#f5d0fe;">RANK ${state.tuneRank} • ${getRankTitle(state.tuneRank)}</div>
+        <div class="shop-desc">余ったコインで本体シリアル称号を無限レベルアップ</div>
+      </div>
+      <button type="button" class="shop-btn buy" id="btn-rank-up">強化 500 ¥</button>
+    `;
+    rankCard.querySelector('#btn-rank-up').addEventListener('click', () => {
+      if (state.coins < 500) { showToast('コイン不足（必要: 500 ¥）'); return; }
+      state.coins -= 500;
+      state.tuneRank++;
+      saveState();
+      renderHUD();
+      renderShop();
+      playClick(1450, 0.06);
+      showToast(`👑 RANK ${state.tuneRank}（${getRankTitle(state.tuneRank)}）に昇格！`);
+    });
+    rankSec.appendChild(rankCard);
+    box.appendChild(rankSec);
+  }
+
+  function rollOneSkin(guaranteeSR = false) {
+    const r = Math.random() * 100;
+    let rar = 'N';
+    if (guaranteeSR) rar = r < 72 ? 'SR' : r < 93 ? 'UR' : 'LR';
+    else rar = r < 42 ? 'N' : r < 72 ? 'R' : r < 90 ? 'SR' : r < 98 ? 'UR' : 'LR';
+    const pool = SKINS.filter(s => s.rar === rar);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function executeGacha(count) {
+    const cost = count === 10 ? 900 : 100;
+    if (state.coins < cost) { showToast(`コイン不足（必要: ${cost} COINS）`); return; }
+    state.coins -= cost;
+    state.pulls += count;
+    playClick(1400, 0.09);
+
+    const cap = document.getElementById('gacha-cap');
+    cap.classList.remove('shaking');
+    void cap.offsetWidth;
+    cap.classList.add('shaking');
+
+    const drops = [];
+    const refundMap = { N: 30, R: 60, SR: 150, UR: 400, LR: 1000 };
+    for (let i = 0; i < count; i++) {
+      const s = rollOneSkin(count === 10 && i === 9);
+      const isNew = !state.owned.includes(s.id);
+      let refund = 0;
+      if (isNew) state.owned.push(s.id);
+      else { refund = refundMap[s.rar]; state.coins += refund; }
+      drops.push({ skin: s, isNew, refund });
+    }
+
+    saveState();
+    checkAchievements();
+    renderHUD();
+    renderSkinGrid();
+
+    document.getElementById('gacha-results').innerHTML = drops.map(d => `
+      <div class="gacha-drop" style="border-color:${d.isNew ? '#38bdf8' : '#334155'}">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span class="rar-badge rar-${d.skin.rar}">${d.skin.rar}</span>
+          <span style="font-size:10px;font-weight:800;color:${d.isNew ? '#4ade80' : '#facc15'};">
+            ${d.isNew ? 'NEW!' : '+' + d.refund + '¥'}
+          </span>
+        </div>
+        <div style="font-weight:800;margin-top:4px;">${d.skin.name}</div>
+      </div>
+    `).join('');
+
+    if (drops.length === 1 && drops[0].isNew) applySkin(drops[0].skin.id);
+  }
+
+  document.getElementById('btn-pull-1').addEventListener('click', () => executeGacha(1));
+  document.getElementById('btn-pull-10').addEventListener('click', () => executeGacha(10));
+
+  function checkAchievements() {
+    let newly = 0;
+    ACHIEVEMENTS.forEach(a => {
+      if (!state.claimedAch.includes(a.id) && a.check(state)) {
+        state.claimedAch.push(a.id);
+        state.coins += a.reward;
+        newly++;
+        showToast(`🏆 実績達成「${a.title}」+${a.reward} COINS!`);
+      }
+    });
+    if (newly) { saveState(); renderHUD(); }
+  }
+
+  function renderAchievements() {
+    document.getElementById('ach-list').innerHTML = ACHIEVEMENTS.map(a => {
+      const done = state.claimedAch.includes(a.id);
+      return `
+        <div class="ach-item ${done ? 'done' : ''}">
+          <div>
+            <div class="ach-title">${done ? '✅ ' : '⬜ '}${a.title}</div>
+            <div class="ach-desc">${a.desc}</div>
+          </div>
+          <div class="ach-reward">+${a.reward} ¥</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  // Modal Controls
+  document.getElementById('btn-sound').addEventListener('click', () => {
+    state.soundFx = !state.soundFx;
+    saveState();
+    renderHUD();
+    if (state.soundFx) playClick(1100);
+  });
+  document.getElementById('btn-open-skins').addEventListener('click', () => {
+    playClick(1050); renderSkinGrid(); renderShop(); renderHUD();
+    document.getElementById('skins-modal').classList.add('open');
+  });
+  document.getElementById('btn-open-ach').addEventListener('click', () => {
+    playClick(1050); renderAchievements();
+    document.getElementById('ach-modal').classList.add('open');
+  });
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.remove('open'));
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(bg => {
+    bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('open'); });
+  });
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const tab = btn.dataset.tab;
+      document.getElementById('tab-closet').style.display = tab === 'closet' ? 'block' : 'none';
+      document.getElementById('tab-gacha').style.display = tab === 'gacha' ? 'block' : 'none';
+      document.getElementById('tab-shop').style.display = tab === 'shop' ? 'block' : 'none';
+      if (tab === 'shop') renderShop();
+    });
+  });
+  document.getElementById('filter-bar').addEventListener('click', (e) => {
+    const chip = e.target.closest('.filter-chip');
+    if (!chip) return;
+    document.querySelectorAll('#filter-bar .filter-chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    state.rarFilter = chip.dataset.rar;
+    renderSkinGrid();
+  });
+
+  // Main Ticker
+  setInterval(() => {
+    if (state.activeSource === 'local') {
+      state.isPlaying = !localAudio.paused && !localAudio.ended;
+      const cur = localAudio.currentTime || 0;
+      const dur = isFinite(localAudio.duration) ? localAudio.duration : 0;
+      document.getElementById('lcd-cur').textContent = fmtTime(cur);
+      document.getElementById('lcd-dur').textContent = fmtTime(dur);
+      document.getElementById('seek-fill').style.width = dur > 0 ? ((cur / dur) * 100) + '%' : '0%';
+    } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getPlayerState) {
+      const st = ytPlayer.getPlayerState();
+      state.isPlaying = (st === YT.PlayerState.PLAYING);
+      if (ytPlayer.getCurrentTime && ytPlayer.getDuration) {
+        const cur = ytPlayer.getCurrentTime() || 0;
+        const dur = ytPlayer.getDuration() || 0;
+        document.getElementById('lcd-cur').textContent = fmtTime(cur);
+        document.getElementById('lcd-dur').textContent = fmtTime(dur);
+        document.getElementById('seek-fill').style.width = dur > 0 ? ((cur / dur) * 100) + '%' : '0%';
+      }
+    }
+
+    if (state.isPlaying) {
+      state.playSec++;
+      state.coinTickSec++;
+      if (state.coinTickSec >= 60) {
+        state.coinTickSec = 0;
+        state.coins += 10;
+        showToast('🎵 1分再生ボーナス +10 COINS!');
+      }
+      checkAchievements();
+      saveState();
+      renderHUD();
+    }
+  }, 1000);
+
+  setInterval(updateEQ, 85);
+
+  openAudioDB();
+  applySkin(state.equipped);
+  renderHUD();
+  renderLCD();
+  renderPlaylistUI();
+})();
+</script>
+</body>
+</html>
