@@ -626,7 +626,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 6px;
-    margin-bottom: 10px;
+    margin-bottom: 6px;
   }
   .url-add-only-btn {
     display: flex; align-items: center; justify-content: center; gap: 4px;
@@ -652,6 +652,53 @@
   .local-upload-bar:active, .local-upload-bar.dragover {
     background: rgba(16, 185, 129, 0.28);
   }
+
+  /* Local Auto-Sync / Repair Bar */
+  .local-sync-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 10px;
+    background: rgba(30, 41, 59, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 10px;
+  }
+  .local-sync-row.has-missing {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.55);
+  }
+  .local-sync-info {
+    font-size: 10px;
+    color: #cbd5e1;
+    line-height: 1.35;
+    flex: 1;
+    min-width: 0;
+  }
+  .local-sync-row.has-missing .local-sync-info {
+    color: #fde68a;
+    font-weight: 700;
+  }
+  .local-sync-btn {
+    appearance: none; -webkit-appearance: none;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(16, 185, 129, 0.6);
+    color: #a7f3d0;
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 10.5px;
+    font-weight: 900;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .local-sync-row.has-missing .local-sync-btn {
+    background: #f59e0b;
+    border-color: #f59e0b;
+    color: #451a03;
+  }
+  .local-sync-btn:active { transform: scale(0.95); }
 
   .search-results {
     display: none; flex-direction: column; gap: 6px;
@@ -760,6 +807,7 @@
     transition: background 0.12s, opacity 0.12s, border-color 0.12s;
   }
   .pl-row.active { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); }
+  .pl-row.missing-file { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.1); }
   .playlist-box.reorder-mode .pl-row {
     cursor: grab;
     touch-action: none;
@@ -799,9 +847,11 @@
   }
   .pl-tag.yt { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
   .pl-tag.loc { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
+  .pl-tag.miss { background: rgba(245, 158, 11, 0.3); color: #fde047; }
   .pl-meta { flex: 1; min-width: 0; }
   .pl-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pl-artist { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pl-row.missing-file .pl-artist { color: #fcd34d; }
 
   .pl-ctrl-group {
     display: flex; align-items: center; gap: 4px; flex-shrink: 0;
@@ -1187,6 +1237,13 @@
       </label>
     </div>
 
+    <!-- Local File Auto-Sync / Repair Bar -->
+    <div class="local-sync-row" id="local-sync-row" style="display:none;">
+      <div class="local-sync-info" id="local-sync-info">ローカル音源を確認中...</div>
+      <button type="button" class="local-sync-btn" id="btn-local-sync">🔄 曲を更新/同期</button>
+    </div>
+    <input type="file" id="local-relink-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden>
+
     <div class="search-results" id="search-results"></div>
 
     <!-- Reorder Mode Toolbar -->
@@ -1272,6 +1329,7 @@
 <script>
 (() => {
   const LCD_PAGE_SIZE = 5;
+  const AUDIO_EXT_RE = /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i;
 
   const memStore = {};
   const Store = {
@@ -1285,60 +1343,269 @@
     }
   };
 
-  // IndexedDB for Persistent Local Audio Files
+  // =========================================================
+  // Resilient IndexedDB Storage (ArrayBuffer + Auto-Reconnect + Folder Sync)
+  // =========================================================
   const localBlobCache = new Map();
+  const missingLocalIds = new Set();
   let audioDB = null;
-  function openAudioDB() {
-    return new Promise((resolve) => {
-      if (!window.indexedDB) return resolve(null);
+  let audioDBOpening = null;
+  let pendingRelinkTrackIdx = null;
+  let localRecoverRetried = false;
+
+  function guessAudioMime(name) {
+    const ext = (String(name || '').match(/\.([a-zA-Z0-9]+)$/) || ['', ''])[1].toLowerCase();
+    const map = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg', flac: 'audio/flac', aac: 'audio/aac', opus: 'audio/opus' };
+    return map[ext] || 'audio/mpeg';
+  }
+
+  function normalizeTrackKey(str) {
+    return String(str || '').replace(/\.[^/.]+$/, '').trim().toLowerCase();
+  }
+
+  function requestPersistentStorage() {
+    try {
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(() => {});
+      }
+    } catch (e) {}
+  }
+
+  function openAudioDB(forceReopen = false) {
+    if (forceReopen && audioDB) {
+      try { audioDB.close(); } catch (e) {}
+      audioDB = null;
+    }
+    if (audioDB) return Promise.resolve(audioDB);
+    if (audioDBOpening) return audioDBOpening;
+
+    audioDBOpening = new Promise((resolve) => {
+      if (!window.indexedDB) { audioDBOpening = null; return resolve(null); }
       try {
-        const req = indexedDB.open('SonicYT_LocalAudioDB', 1);
+        const req = indexedDB.open('SonicYT_LocalAudioDB', 2);
         req.onupgradeneeded = (e) => {
           const db = e.target.result;
           if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta');
         };
-        req.onsuccess = () => { audioDB = req.result; resolve(audioDB); };
-        req.onerror = () => resolve(null);
-      } catch (e) { resolve(null); }
-    });
-  }
-  async function saveLocalBlob(id, blob) {
-    localBlobCache.set(id, blob);
-    const db = audioDB || await openAudioDB();
-    if (!db) return;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction('files', 'readwrite');
-        tx.objectStore('files').put(blob, id);
-        tx.oncomplete = () => resolve(true);
-        tx.onerror = () => resolve(false);
-      } catch (e) { resolve(false); }
-    });
-  }
-  async function loadLocalBlob(id) {
-    if (localBlobCache.has(id)) return localBlobCache.get(id);
-    const db = audioDB || await openAudioDB();
-    if (!db) return null;
-    return new Promise((resolve) => {
-      try {
-        const tx = db.transaction('files', 'readonly');
-        const req = tx.objectStore('files').get(id);
         req.onsuccess = () => {
-          if (req.result) localBlobCache.set(id, req.result);
-          resolve(req.result || null);
+          audioDB = req.result;
+          audioDB.onclose = () => { audioDB = null; };
+          audioDB.onversionchange = () => {
+            try { audioDB.close(); } catch (e) {}
+            audioDB = null;
+          };
+          audioDBOpening = null;
+          resolve(audioDB);
         };
-        req.onerror = () => resolve(null);
-      } catch (e) { resolve(null); }
+        req.onerror = () => { audioDBOpening = null; resolve(null); };
+      } catch (e) { audioDBOpening = null; resolve(null); }
     });
+    return audioDBOpening;
   }
+
+  async function idbRun(storeName, mode, runner, retry = true) {
+    const db = await openAudioDB();
+    if (!db) return null;
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, mode);
+        const st = tx.objectStore(storeName);
+        let resultVal = null;
+        const req = runner(st, tx);
+        if (req) {
+          req.onsuccess = () => { resultVal = req.result; };
+          req.onerror = () => reject(req.error);
+        }
+        tx.oncomplete = () => resolve(resultVal);
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error('aborted'));
+      });
+    } catch (e) {
+      if (retry) {
+        await openAudioDB(true);
+        return idbRun(storeName, mode, runner, false);
+      }
+      return null;
+    }
+  }
+
+  // Convert File/Blob into pure ArrayBuffer before storing to avoid mobile File-reference expiry
+  async function saveLocalFileStable(id, fileOrBlob, meta = {}) {
+    try {
+      const buffer = await fileOrBlob.arrayBuffer();
+      const mime = fileOrBlob.type || guessAudioMime(meta.fileName || fileOrBlob.name);
+      const record = {
+        v: 2,
+        buffer,
+        type: mime,
+        name: meta.fileName || fileOrBlob.name || '',
+        size: buffer.byteLength,
+        updatedAt: Date.now()
+      };
+      const cleanBlob = new Blob([buffer], { type: mime });
+      localBlobCache.set(id, cleanBlob);
+      missingLocalIds.delete(id);
+      await idbRun('files', 'readwrite', st => st.put(record, id));
+      return { ok: true, size: buffer.byteLength, blob: cleanBlob };
+    } catch (e) {
+      return { ok: false, size: 0, blob: null };
+    }
+  }
+
+  async function recordToBlob(id, raw) {
+    if (!raw) return null;
+    try {
+      if (raw && raw.buffer && raw.buffer instanceof ArrayBuffer) {
+        if (raw.buffer.byteLength === 0) return null;
+        return new Blob([raw.buffer], { type: raw.type || 'audio/mpeg' });
+      }
+      if (raw instanceof Blob) {
+        if (raw.size === 0) return null;
+        // Migrate legacy Blob/File record into stable ArrayBuffer format
+        const buf = await raw.arrayBuffer();
+        const mime = raw.type || guessAudioMime(raw.name);
+        const migrated = new Blob([buf], { type: mime });
+        saveLocalFileStable(id, migrated, { fileName: raw.name || '' }).catch(() => {});
+        return migrated;
+      }
+    } catch (e) {
+      return null;
+    }
+    return null;
+  }
+
+  async function loadLocalBlob(id, trackRef = null) {
+    if (localBlobCache.has(id)) {
+      const cached = localBlobCache.get(id);
+      if (cached && cached.size > 0) return cached;
+      localBlobCache.delete(id);
+    }
+
+    const raw = await idbRun('files', 'readonly', st => st.get(id));
+    const blob = await recordToBlob(id, raw);
+    if (blob) {
+      localBlobCache.set(id, blob);
+      missingLocalIds.delete(id);
+      return blob;
+    }
+
+    // Attempt 1: Auto-recover by matching name/title inside IndexedDB
+    if (trackRef) {
+      const recovered = await tryAutoRecoverFromDB(trackRef);
+      if (recovered) return recovered;
+
+      // Attempt 2: Auto-recover from saved synced folder handle (if supported & permitted)
+      const fromDir = await tryAutoRecoverFromSavedDir(trackRef);
+      if (fromDir) return fromDir;
+    }
+
+    missingLocalIds.add(id);
+    return null;
+  }
+
+  async function getAllStoredLocalMeta() {
+    const db = await openAudioDB();
+    if (!db) return [];
+    try {
+      return await new Promise((resolve) => {
+        const list = [];
+        const tx = db.transaction('files', 'readonly');
+        const st = tx.objectStore('files');
+        const req = st.openCursor();
+        req.onsuccess = (e) => {
+          const cursor = e.target.result;
+          if (cursor) {
+            const val = cursor.value;
+            const size = val && val.buffer ? val.buffer.byteLength : (val instanceof Blob ? val.size : 0);
+            const name = val && val.name ? val.name : '';
+            if (size > 0) list.push({ id: cursor.key, name, size });
+            cursor.continue();
+          } else {
+            resolve(list);
+          }
+        };
+        req.onerror = () => resolve(list);
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function tryAutoRecoverFromDB(tr) {
+    const allMeta = await getAllStoredLocalMeta();
+    const targetName = normalizeTrackKey(tr.fileName || tr.title);
+    if (!targetName) return null;
+
+    const match = allMeta.find(m => m.name && normalizeTrackKey(m.name) === targetName);
+    if (!match) return null;
+
+    const raw = await idbRun('files', 'readonly', st => st.get(match.id));
+    const blob = await recordToBlob(match.id, raw);
+    if (!blob) return null;
+
+    tr.localId = match.id;
+    localBlobCache.set(match.id, blob);
+    missingLocalIds.delete(match.id);
+    saveState();
+    return blob;
+  }
+
+  async function saveSyncedDirHandle(handle) {
+    if (!handle) return;
+    await idbRun('meta', 'readwrite', st => st.put(handle, 'syncedDirHandle'));
+  }
+
+  async function getSyncedDirHandle() {
+    return await idbRun('meta', 'readonly', st => st.get('syncedDirHandle'));
+  }
+
+  async function collectAudioFilesFromDirHandle(dirHandle, out = [], depth = 0) {
+    if (!dirHandle || depth > 2) return out;
+    try {
+      for await (const [, entry] of dirHandle.entries()) {
+        if (entry.kind === 'file') {
+          if (AUDIO_EXT_RE.test(entry.name)) {
+            try {
+              const f = await entry.getFile();
+              if (f && f.size > 0) out.push(f);
+            } catch (e) {}
+          }
+        } else if (entry.kind === 'directory' && depth < 2) {
+          await collectAudioFilesFromDirHandle(entry, out, depth + 1);
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  async function tryAutoRecoverFromSavedDir(tr) {
+    try {
+      const dirHandle = await getSyncedDirHandle();
+      if (!dirHandle || typeof dirHandle.queryPermission !== 'function') return null;
+      const perm = await dirHandle.queryPermission({ mode: 'read' });
+      if (perm !== 'granted') return null;
+
+      const files = await collectAudioFilesFromDirHandle(dirHandle);
+      const targetKey = normalizeTrackKey(tr.fileName || tr.title);
+      const matched = files.find(f => normalizeTrackKey(f.name) === targetKey);
+      if (!matched) return null;
+
+      const saved = await saveLocalFileStable(tr.localId, matched, { fileName: matched.name });
+      if (saved.ok) {
+        tr.fileName = matched.name;
+        tr.artist = `LOCAL • ${(saved.size / (1024 * 1024)).toFixed(1)}MB`;
+        saveState();
+        return saved.blob;
+      }
+    } catch (e) {}
+    return null;
+  }
+
   async function deleteLocalBlob(id) {
     localBlobCache.delete(id);
-    const db = audioDB || await openAudioDB();
-    if (!db) return;
-    try {
-      const tx = db.transaction('files', 'readwrite');
-      tx.objectStore('files').delete(id);
-    } catch (e) {}
+    missingLocalIds.delete(id);
+    await idbRun('files', 'readwrite', st => st.delete(id));
   }
 
   // All 32 Hardware Skins
@@ -1452,12 +1719,12 @@
 
     videoOff: Store.get('syt_video_off', false),
     thumbView: Store.get('syt_thumb_view', true),
-    sourceFilter: Store.get('syt_src_filter', 'all'), // 'all' | 'local' | 'yt'
+    sourceFilter: Store.get('syt_src_filter', 'all'),
 
     reorderMode: false,
     hold: false,
     menuOpen: false,
-    menuCursor: 0, // index within filtered list
+    menuCursor: 0,
     videoVisible: false,
     isPlaying: false,
     activeSource: 'none',
@@ -1526,7 +1793,7 @@
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
   function getRankTitle(r) {
@@ -1539,7 +1806,7 @@
     return 'LISTENER';
   }
 
-  // Haptic Vibration Feedback (Independent of Click Sound Mute)
+  // Haptic Vibration Feedback
   function vibrate(pattern = 16) {
     if (!state.vibrateFx) return;
     try {
@@ -1549,7 +1816,7 @@
     } catch (e) {}
   }
 
-  // Real Smartphone Battery Monitor (Battery Status API)
+  // Real Smartphone Battery Monitor
   function initBatteryMonitor() {
     const pctEl = document.getElementById('lcd-batt-pct');
     const iconEl = document.getElementById('lcd-batt-icon');
@@ -1824,6 +2091,100 @@
     });
   }
 
+  function updateLocalSyncBanner() {
+    const row = document.getElementById('local-sync-row');
+    const info = document.getElementById('local-sync-info');
+    const btn = document.getElementById('btn-local-sync');
+    const localTracks = state.playlist.filter(t => t.type === 'local');
+
+    if (!localTracks.length) {
+      row.style.display = 'none';
+      return;
+    }
+
+    const missingCount = localTracks.filter(t => missingLocalIds.has(t.localId)).length;
+    row.style.display = 'flex';
+    row.classList.toggle('has-missing', missingCount > 0);
+    if (missingCount > 0) {
+      info.textContent = `⚠ ${missingCount}曲のローカル音声が未検出。フォルダ/曲選択で自動復旧します`;
+      btn.textContent = '🔄 自動復旧する';
+    } else {
+      info.textContent = `✅ ローカル音源 ${localTracks.length}曲すべて保護済み（自動更新対応）`;
+      btn.textContent = '🔄 曲を更新/同期';
+    }
+  }
+
+  // Auto-Audit & Auto-Repair Local Tracks on Boot / Visibility Resume
+  async function auditAndAutoRepairLocalTracks(silent = true) {
+    const localTracks = state.playlist.filter(t => t.type === 'local');
+    if (!localTracks.length) {
+      missingLocalIds.clear();
+      updateLocalSyncBanner();
+      return;
+    }
+
+    const storedMeta = await getAllStoredLocalMeta();
+    const storedIdSet = new Set(storedMeta.map(m => m.id));
+    let repairedCount = 0;
+
+    // Pre-fetch files from saved directory handle if permission is already granted
+    let dirFiles = null;
+    async function getDirFilesOnce() {
+      if (dirFiles !== null) return dirFiles;
+      dirFiles = [];
+      try {
+        const dirHandle = await getSyncedDirHandle();
+        if (dirHandle && typeof dirHandle.queryPermission === 'function') {
+          const perm = await dirHandle.queryPermission({ mode: 'read' });
+          if (perm === 'granted') {
+            dirFiles = await collectAudioFilesFromDirHandle(dirHandle);
+          }
+        }
+      } catch (e) {}
+      return dirFiles;
+    }
+
+    for (const tr of localTracks) {
+      if (localBlobCache.has(tr.localId) || storedIdSet.has(tr.localId)) {
+        missingLocalIds.delete(tr.localId);
+        continue;
+      }
+
+      // 1. Try auto-matching inside IndexedDB by filename/title
+      const key = normalizeTrackKey(tr.fileName || tr.title);
+      const dbMatch = storedMeta.find(m => m.name && normalizeTrackKey(m.name) === key);
+      if (dbMatch) {
+        tr.localId = dbMatch.id;
+        missingLocalIds.delete(tr.localId);
+        repairedCount++;
+        continue;
+      }
+
+      // 2. Try auto-reloading from saved synced folder handle
+      const files = await getDirFilesOnce();
+      const fileMatch = files.find(f => normalizeTrackKey(f.name) === key);
+      if (fileMatch) {
+        const res = await saveLocalFileStable(tr.localId, fileMatch, { fileName: fileMatch.name });
+        if (res.ok) {
+          tr.fileName = fileMatch.name;
+          tr.artist = `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`;
+          missingLocalIds.delete(tr.localId);
+          repairedCount++;
+          continue;
+        }
+      }
+
+      missingLocalIds.add(tr.localId);
+    }
+
+    if (repairedCount > 0) {
+      saveState();
+      if (!silent) showToast(`🔄 ${repairedCount}曲のローカル音声を自動更新しました`);
+    }
+    updateLocalSyncBanner();
+    renderPlaylistUI();
+  }
+
   // Unified LCD Screen & Video-OFF Mode Controller
   function updateLcdViewMode() {
     const main = document.getElementById('lcd-main-view');
@@ -1997,7 +2358,7 @@
     showToast(state.vibrateFx ? '📳 バイブレーション ON' : '📴 バイブレーション OFF');
   });
 
-  // Playback Source Filter Switch Handler (All / Local Only / YT Only)
+  // Playback Source Filter Switch Handler
   document.getElementById('source-filter-bar').addEventListener('click', (e) => {
     const btn = e.target.closest('.sf-btn');
     if (!btn) return;
@@ -2064,7 +2425,6 @@
     if (fromFilterPos === targetFilterPos || targetFilterPos < 0 || targetFilterPos >= filtered.length) return;
 
     const activeTrack = state.playlist[state.idx];
-    // Reorder only the subset of tracks in the filtered slots while keeping other-source tracks in place
     const subsetTracks = filtered.map(i => state.playlist[i]);
     const [moved] = subsetTracks.splice(fromFilterPos, 1);
     subsetTracks.splice(targetFilterPos, 0, moved);
@@ -2190,7 +2550,7 @@
     window.addEventListener('pointercancel', onEnd);
   }
 
-  // Render LCD Paginated Playlist (5 Tracks Per Page, Filter-Aware)
+  // Render LCD Paginated Playlist (5 Tracks Per Page)
   function renderLcdListView() {
     const lcdList = document.getElementById('lcd-list-view');
     lcdList.innerHTML = '';
@@ -2217,10 +2577,12 @@
       const origIdx = filtered[pos];
       const tr = state.playlist[origIdx];
       const isLoc = tr.type === 'local';
+      const isMiss = isLoc && missingLocalIds.has(tr.localId);
       const item = document.createElement('div');
       item.className = 'lcd-list-item' + (pos === state.menuCursor ? ' selected' : '');
       const playMark = origIdx === state.idx ? '▶' : '';
-      item.textContent = `${playMark}${String(pos + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
+      const tag = isMiss ? '⚠' : isLoc ? '[FILE]' : '[YT]';
+      item.textContent = `${playMark}${String(pos + 1).padStart(2, '0')}. ${tag} ${tr.title}`;
       item.addEventListener('click', () => {
         if (guardHold()) return;
         playClick(1100, 0.025, 16);
@@ -2281,6 +2643,7 @@
     const filtered = getFilteredIndices();
 
     updateSourceFilterUI();
+    updateLocalSyncBanner();
     document.getElementById('pl-count').textContent = state.sourceFilter === 'all'
       ? `${state.playlist.length}曲`
       : `${filtered.length} / ${state.playlist.length}曲`;
@@ -2312,16 +2675,17 @@
     filtered.forEach((origIdx, pos) => {
       const tr = state.playlist[origIdx];
       const isLoc = tr.type === 'local';
+      const isMiss = isLoc && missingLocalIds.has(tr.localId);
       const row = document.createElement('div');
-      row.className = 'pl-row' + (origIdx === state.idx ? ' active' : '');
+      row.className = 'pl-row' + (origIdx === state.idx ? ' active' : '') + (isMiss ? ' missing-file' : '');
       row.dataset.pos = pos;
       row.innerHTML = `
         <span class="pl-drag-handle" title="ドラッグで並び替え">⋮⋮</span>
         <span class="pl-idx">${origIdx === state.idx ? '▶' : String(pos + 1).padStart(2, '0')}</span>
-        <span class="pl-tag ${isLoc ? 'loc' : 'yt'}">${isLoc ? (tr.format || 'FILE') : 'YT'}</span>
+        <span class="pl-tag ${isMiss ? 'miss' : isLoc ? 'loc' : 'yt'}">${isMiss ? '⚠要更新' : isLoc ? (tr.format || 'FILE') : 'YT'}</span>
         <div class="pl-meta">
           <div class="pl-title">${escapeHtml(tr.title)}</div>
-          <div class="pl-artist">${escapeHtml(tr.artist || (isLoc ? 'Local Audio' : 'YouTube'))}</div>
+          <div class="pl-artist">${escapeHtml(isMiss ? 'タップして音声ファイルを自動更新' : (tr.artist || (isLoc ? 'Local Audio' : 'YouTube')))}</div>
         </div>
         <div class="pl-ctrl-group">
           <button type="button" class="pl-move-btn" data-up="${pos}" title="1つ上へ" ${pos === 0 ? 'disabled' : ''}>▲</button>
@@ -2337,6 +2701,11 @@
         if (state.reorderMode) return;
         if (e.target.closest('.pl-ctrl-group') || e.target.closest('.pl-drag-handle')) return;
         vibrate(16);
+        if (isMiss) {
+          pendingRelinkTrackIdx = origIdx;
+          document.getElementById('local-relink-input').click();
+          return;
+        }
         playTrackAt(origIdx, true);
       });
 
@@ -2406,45 +2775,142 @@
     });
   }
 
-  // Local Audio Upload Handler (Adds without auto-playing)
-  async function handleLocalFiles(fileList) {
-    const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i.test(f.name));
+  // =========================================================
+  // Local Audio Upload, Auto-Update (Match by Name) & Folder Sync
+  // =========================================================
+  async function handleLocalFiles(fileList, options = {}) {
+    const { updateOnly = false, targetTrackIdx = null } = options;
+    const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || AUDIO_EXT_RE.test(f.name));
     if (!files.length) {
       showToast('音声ファイル（MP3 / M4A / WAV等）を選択してください');
       return;
     }
+
     const prevFilteredLen = getFilteredIndices().length;
     const firstNewIdx = state.playlist.length;
+    let addedCount = 0;
+    let updatedCount = 0;
+
+    // Single-track direct relink (when user tapped a ⚠ missing track)
+    if (targetTrackIdx !== null && files.length === 1 && state.playlist[targetTrackIdx] && state.playlist[targetTrackIdx].type === 'local') {
+      const tr = state.playlist[targetTrackIdx];
+      const file = files[0];
+      const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
+      const format = extMatch ? extMatch[1].toUpperCase().slice(0, 4) : (tr.format || 'AUDIO');
+      const res = await saveLocalFileStable(tr.localId, file, { fileName: file.name });
+      if (res.ok) {
+        tr.fileName = file.name;
+        tr.format = format;
+        tr.artist = `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`;
+        saveState();
+        renderPlaylistUI();
+        renderLCD();
+        playClick(1200, 0.03, 18);
+        showToast(`🔄 「${tr.title}」を更新しました！`);
+        playTrackAt(targetTrackIdx, true);
+      }
+      return;
+    }
+
     for (const file of files) {
-      const localId = 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
       const format = extMatch ? extMatch[1].toUpperCase().slice(0, 4) : 'AUDIO';
       const cleanName = file.name.replace(/\.[^/.]+$/, '');
-      await saveLocalBlob(localId, file);
-      state.playlist.push({
-        type: 'local',
-        localId,
-        title: cleanName,
-        artist: `LOCAL • ${(file.size / (1024 * 1024)).toFixed(1)}MB`,
-        format
-      });
-      state.localAdds++;
+      const key = normalizeTrackKey(file.name);
+
+      // Check if an existing local track matches by filename or title -> auto-update in place
+      const existing = state.playlist.find(t =>
+        t.type === 'local' && (normalizeTrackKey(t.fileName) === key || normalizeTrackKey(t.title) === key)
+      );
+
+      if (existing) {
+        const res = await saveLocalFileStable(existing.localId, file, { fileName: file.name });
+        if (res.ok) {
+          existing.fileName = file.name;
+          existing.format = format;
+          existing.artist = `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`;
+          updatedCount++;
+        }
+        continue;
+      }
+
+      if (updateOnly) continue;
+
+      const localId = 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+      const res = await saveLocalFileStable(localId, file, { fileName: file.name });
+      if (res.ok) {
+        state.playlist.push({
+          type: 'local',
+          localId,
+          fileName: file.name,
+          title: cleanName,
+          artist: `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`,
+          format
+        });
+        state.localAdds++;
+        addedCount++;
+      }
     }
-    if (prevFilteredLen === 0 && (state.sourceFilter === 'all' || state.sourceFilter === 'local')) {
+
+    if (prevFilteredLen === 0 && addedCount > 0 && (state.sourceFilter === 'all' || state.sourceFilter === 'local')) {
       state.idx = firstNewIdx;
     }
     saveState();
     checkAchievements();
     renderPlaylistUI();
     renderLCD();
-    playClick(1120, 0.025, 18);
-    showToast(`📁 ${files.length}曲をプレイリストに追加しました（再生せず）`);
+    playClick(1160, 0.025, 18);
+
+    if (updatedCount > 0 && addedCount > 0) {
+      showToast(`🔄 ${updatedCount}曲を更新 / 📁 ${addedCount}曲を追加しました`);
+    } else if (updatedCount > 0) {
+      showToast(`🔄 ${updatedCount}曲のローカル音声を自動更新しました`);
+    } else if (addedCount > 0) {
+      showToast(`📁 ${addedCount}曲をプレイリストに追加しました（再生せず）`);
+    } else {
+      showToast('一致するローカル曲が見つかりませんでした');
+    }
   }
 
   const localInput = document.getElementById('local-file-input');
   localInput.addEventListener('change', (e) => {
-    handleLocalFiles(e.target.files);
+    handleLocalFiles(e.target.files, { updateOnly: false });
     localInput.value = '';
+  });
+
+  const relinkInput = document.getElementById('local-relink-input');
+  relinkInput.addEventListener('change', (e) => {
+    const targetIdx = pendingRelinkTrackIdx;
+    pendingRelinkTrackIdx = null;
+    handleLocalFiles(e.target.files, { updateOnly: false, targetTrackIdx: targetIdx });
+    relinkInput.value = '';
+  });
+
+  document.getElementById('btn-local-sync').addEventListener('click', async () => {
+    playClick(1150, 0.025, 16);
+    // First run silent DB / saved-folder repair
+    await auditAndAutoRepairLocalTracks(false);
+
+    // If File System Access API (showDirectoryPicker) is supported, sync a whole music folder
+    if (typeof window.showDirectoryPicker === 'function') {
+      try {
+        const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+        await saveSyncedDirHandle(dirHandle);
+        const files = await collectAudioFilesFromDirHandle(dirHandle);
+        if (files.length) {
+          await handleLocalFiles(files, { updateOnly: false });
+        } else {
+          showToast('フォルダ内に音声ファイルが見つかりませんでした');
+        }
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+
+    // Mobile fallback: open multi-file picker to auto-update / recover matching local songs
+    pendingRelinkTrackIdx = null;
+    relinkInput.click();
   });
 
   const dropZone = document.getElementById('local-drop-zone');
@@ -2454,12 +2920,13 @@
   dropZone.addEventListener('drop', (e) => {
     e.preventDefault();
     dropZone.classList.remove('dragover');
-    handleLocalFiles(e.dataTransfer.files);
+    handleLocalFiles(e.dataTransfer.files, { updateOnly: false });
   });
 
-  // Local HTML5 Audio Events
+  // Local HTML5 Audio Events (with automatic Blob recovery on mobile error/sleep)
   localAudio.addEventListener('play', () => {
     if (state.activeSource === 'local') {
+      localRecoverRetried = false;
       state.isPlaying = true;
       document.getElementById('lcd-status-mid').textContent = state.dspMode === 'flat' ? 'LOCAL PLAY' : `DSP: ${state.dspMode.toUpperCase()}`;
       renderLCD();
@@ -2474,6 +2941,34 @@
   });
   localAudio.addEventListener('ended', () => {
     if (state.activeSource === 'local') handleTrackEnded();
+  });
+  localAudio.addEventListener('error', async () => {
+    if (state.activeSource !== 'local' || localRecoverRetried) return;
+    localRecoverRetried = true;
+    const tr = state.playlist[state.idx];
+    if (!tr || tr.type !== 'local') return;
+
+    const resumeAt = localAudio.currentTime || 0;
+    localBlobCache.delete(tr.localId);
+    document.getElementById('lcd-status-mid').textContent = 'AUTO RELOAD...';
+    const blob = await loadLocalBlob(tr.localId, tr);
+    if (blob) {
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      currentObjectUrl = URL.createObjectURL(blob);
+      localAudio.src = currentObjectUrl;
+      if (resumeAt > 1) {
+        localAudio.addEventListener('loadedmetadata', () => {
+          if (isFinite(localAudio.duration) && resumeAt < localAudio.duration) {
+            localAudio.currentTime = resumeAt;
+          }
+        }, { once: true });
+      }
+      localAudio.play().catch(() => {});
+      showToast('🔄 ローカル音源を自動で再読み込みしました');
+    } else {
+      updateLocalSyncBanner();
+      renderPlaylistUI();
+    }
   });
 
   // Real YouTube Search Engine
@@ -2700,7 +3195,6 @@
     state.idx = (origIndex + state.playlist.length) % state.playlist.length;
     const tr = state.playlist[state.idx];
 
-    // If user explicitly plays a track outside current filter (e.g. from search results "▶再生"), auto-switch filter to 'all'
     if (!isTrackMatchingFilter(tr)) {
       state.sourceFilter = 'all';
     }
@@ -2716,14 +3210,19 @@
     if (tr.type === 'local') {
       try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
       state.activeSource = 'local';
+      localRecoverRetried = false;
       if (state.videoVisible) {
         state.videoVisible = false;
         updateLcdViewMode();
       }
-      const blob = await loadLocalBlob(tr.localId);
+      document.getElementById('lcd-status-mid').textContent = 'LOADING FILE...';
+      const blob = await loadLocalBlob(tr.localId, tr);
       if (!blob) {
-        document.getElementById('lcd-status-mid').textContent = 'FILE MISSING';
-        showToast('音声ファイルが見つかりません。再度読み込んでください');
+        document.getElementById('lcd-status-mid').textContent = 'NEED RELINK';
+        updateLocalSyncBanner();
+        renderPlaylistUI();
+        pendingRelinkTrackIdx = state.idx;
+        showToast('⚠ 音声ファイル未検出：「🔄 自動復旧する」または曲タップで更新できます');
         return;
       }
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
@@ -2795,11 +3294,11 @@
 
     const tr = state.playlist[state.idx];
     if (tr.type === 'local') {
-      if (state.activeSource !== 'local' || !localAudio.src) {
+      if (state.activeSource !== 'local' || !localAudio.src || localAudio.error) {
         playTrackAt(state.idx, true);
       } else if (localAudio.paused) {
         ensureAudioCtx();
-        localAudio.play();
+        localAudio.play().catch(() => playTrackAt(state.idx, true));
       } else {
         localAudio.pause();
       }
@@ -2885,7 +3384,7 @@
     renderLCD();
   }
 
-  // Add Track Helpers (Queue-Only vs Add & Play)
+  // Add Track Helpers
   function addTrackOnly(trackObj) {
     const prevFilteredLen = getFilteredIndices().length;
     const newIdx = state.playlist.length;
@@ -3433,6 +3932,13 @@
     renderSkinGrid();
   });
 
+  // Auto re-check & repair local DB when returning to the app
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      auditAndAutoRepairLocalTracks(false);
+    }
+  });
+
   // Main Ticker
   setInterval(() => {
     if (state.activeSource === 'local') {
@@ -3470,7 +3976,8 @@
 
   setInterval(updateEQ, 85);
 
-  openAudioDB();
+  requestPersistentStorage();
+  openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
   applySkin(state.equipped);
   renderHUD();
