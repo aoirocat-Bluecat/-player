@@ -200,17 +200,56 @@
   .lcd-top {
     position: relative; z-index: 7;
     display: flex; align-items: center; justify-content: space-between;
-    font-size: 10px; font-weight: 700;
+    font-size: 9.5px; font-weight: 700;
     border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
+    gap: 4px;
   }
-  .lcd-flags { display: flex; align-items: center; gap: 6px; }
+  .lcd-flags { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
   .flag-dim { color: var(--lcd-dim); }
   .flag-on { color: var(--lcd-fg); text-shadow: 0 0 6px var(--lcd-glow); }
-  .batt-icon {
-    display: inline-flex; align-items: center; gap: 1px;
-    border: 1px solid var(--lcd-fg); padding: 1px 2px; border-radius: 2px; height: 10px;
+
+  /* Real Smartphone Battery Indicator */
+  .batt-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
   }
-  .batt-icon span { width: 3px; height: 6px; background: var(--lcd-fg); }
+  .batt-pct {
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .batt-pct.batt-low { color: #f87171; animation: battBlink 1s steps(2, start) infinite; }
+  .batt-pct.batt-chg { color: #4ade80; }
+  .batt-icon {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 1px;
+    border: 1px solid var(--lcd-fg); padding: 1px 1.5px; border-radius: 2px; height: 10px;
+    margin-right: 2px;
+  }
+  .batt-icon::after {
+    content: "";
+    position: absolute;
+    right: -3px; top: 2px;
+    width: 2px; height: 4px;
+    background: var(--lcd-fg);
+    border-radius: 0 1px 1px 0;
+  }
+  .batt-icon span {
+    width: 2.5px; height: 6px;
+    background: var(--lcd-fg);
+    transition: opacity 0.25s, background 0.25s;
+  }
+  .batt-icon.batt-low {
+    border-color: #f87171;
+    animation: battBlink 1s steps(2, start) infinite;
+  }
+  .batt-icon.batt-low::after,
+  .batt-icon.batt-low span { background: #f87171; }
+  .batt-icon.batt-chg { border-color: #4ade80; }
+  .batt-icon.batt-chg::after,
+  .batt-icon.batt-chg span { background: #4ade80; }
+  @keyframes battBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
 
   .lcd-main {
     position: relative; z-index: 5; flex: 1;
@@ -397,14 +436,19 @@
     box-shadow: 0 10px 25px rgba(0,0,0,0.35);
   }
 
-  /* Video-OFF / Thumbnail-Only Setting Row */
+  /* Quick Settings Grid (Video OFF & Vibration) */
+  .settings-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-bottom: 12px;
+  }
   .setting-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: rgba(30, 41, 59, 0.72);
     border: 1px solid rgba(148, 163, 184, 0.22);
     border-radius: 12px;
-    padding: 9px 12px;
-    margin-bottom: 12px;
+    padding: 8px 12px;
     cursor: pointer;
   }
   .setting-bar.active {
@@ -908,7 +952,10 @@
             </div>
             <div class="lcd-flags">
               <span>VOL <span id="lcd-vol">80</span></span>
-              <span class="batt-icon"><span></span><span></span><span></span></span>
+              <span class="batt-wrap" title="スマホ本体のバッテリー残量">
+                <span class="batt-pct" id="lcd-batt-pct"></span>
+                <span class="batt-icon" id="lcd-batt-icon"><span></span><span></span><span></span><span></span></span>
+              </span>
             </div>
           </div>
 
@@ -995,13 +1042,23 @@
 
   <!-- Search & Local File Deck -->
   <div class="deck-panel">
-    <!-- Video OFF / Thumbnail-Only Setting -->
-    <div class="setting-bar" id="setting-video-off" role="switch" aria-checked="false">
-      <div class="setting-label-wrap">
-        <span class="setting-title">🖼 ビデオOFF（サムネのみ表示）</span>
-        <span class="setting-sub" id="video-off-state-text">OFF：DISPボタンで映像表示を許可</span>
+    <!-- Quick Settings -->
+    <div class="settings-stack">
+      <div class="setting-bar" id="setting-video-off" role="switch" aria-checked="false">
+        <div class="setting-label-wrap">
+          <span class="setting-title">🖼 ビデオOFF（サムネのみ表示）</span>
+          <span class="setting-sub" id="video-off-state-text">OFF：DISPボタンで映像表示を許可</span>
+        </div>
+        <div class="toggle-pill" id="toggle-video-off"></div>
       </div>
-      <div class="toggle-pill" id="toggle-video-off"></div>
+
+      <div class="setting-bar active" id="setting-vibrate" role="switch" aria-checked="true">
+        <div class="setting-label-wrap">
+          <span class="setting-title">📳 バイブレーション</span>
+          <span class="setting-sub" id="vibrate-state-text">ON：ボタンを押すとスマホが振動</span>
+        </div>
+        <div class="toggle-pill on" id="toggle-vibrate"></div>
+      </div>
     </div>
 
     <div class="deck-title">
@@ -1277,6 +1334,7 @@
     repeat: Store.get('syt_rep', 'ALL'),
     shuffle: Store.get('syt_shf', false),
     soundFx: Store.get('syt_sfx', true),
+    vibrateFx: Store.get('syt_vib', true),
     ownedEq: Store.get('syt_eq_owned', ['classic']),
     eqStyle: Store.get('syt_eq_style', 'classic'),
     ownedSfx: Store.get('syt_sfx_owned', ['tactile']),
@@ -1318,6 +1376,7 @@
     Store.set('syt_rep', state.repeat);
     Store.set('syt_shf', state.shuffle);
     Store.set('syt_sfx', state.soundFx);
+    Store.set('syt_vib', state.vibrateFx);
     Store.set('syt_eq_owned', state.ownedEq);
     Store.set('syt_eq_style', state.eqStyle);
     Store.set('syt_sfx_owned', state.ownedSfx);
@@ -1346,6 +1405,54 @@
     if (r >= 5) return 'AUDIOPHILE';
     if (r >= 2) return 'TUNER';
     return 'LISTENER';
+  }
+
+  // Haptic Vibration Feedback (Independent of Click Sound Mute)
+  function vibrate(pattern = 16) {
+    if (!state.vibrateFx) return;
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        navigator.vibrate(pattern);
+      }
+    } catch (e) {}
+  }
+
+  // Real Smartphone Battery Monitor (Battery Status API)
+  function initBatteryMonitor() {
+    const pctEl = document.getElementById('lcd-batt-pct');
+    const iconEl = document.getElementById('lcd-batt-icon');
+    const segs = Array.from(iconEl.querySelectorAll('span'));
+
+    function applyBattery(bat) {
+      const pct = Math.max(0, Math.min(100, Math.round(bat.level * 100)));
+      const chg = !!bat.charging;
+      const low = !chg && pct <= 20;
+
+      pctEl.textContent = (chg ? '⚡' : '') + pct + '%';
+      pctEl.classList.toggle('batt-low', low);
+      pctEl.classList.toggle('batt-chg', chg);
+      iconEl.classList.toggle('batt-low', low);
+      iconEl.classList.toggle('batt-chg', chg);
+
+      const litCount = pct >= 85 ? 4 : pct >= 60 ? 3 : pct >= 35 ? 2 : pct >= 10 ? 1 : 0;
+      segs.forEach((seg, idx) => {
+        seg.style.opacity = idx < litCount ? '1' : '0.16';
+      });
+    }
+
+    if (typeof navigator !== 'undefined' && typeof navigator.getBattery === 'function') {
+      navigator.getBattery().then((bat) => {
+        applyBattery(bat);
+        bat.addEventListener('levelchange', () => applyBattery(bat));
+        bat.addEventListener('chargingchange', () => applyBattery(bat));
+      }).catch(() => {
+        pctEl.textContent = '';
+        segs.forEach(seg => { seg.style.opacity = '1'; });
+      });
+    } else {
+      pctEl.textContent = '';
+      segs.forEach(seg => { seg.style.opacity = '1'; });
+    }
   }
 
   // Web Audio Context
@@ -1397,7 +1504,8 @@
     else { bassFilter.gain.value = 0; trebleFilter.gain.value = 0; }
   }
 
-  function playClick(freq = 950, dur = 0.025) {
+  function playClick(freq = 950, dur = 0.025, vibPattern = 16) {
+    if (vibPattern) vibrate(vibPattern);
     if (!state.soundFx) return;
     try {
       const ctx = ensureAudioCtx();
@@ -1561,6 +1669,16 @@
     document.getElementById('skin-serial').textContent = `RANK ${state.tuneRank} • ${getRankTitle(state.tuneRank)}`;
   }
 
+  function updateVibrateUI() {
+    const bar = document.getElementById('setting-vibrate');
+    const pill = document.getElementById('toggle-vibrate');
+    const txt = document.getElementById('vibrate-state-text');
+    bar.classList.toggle('active', state.vibrateFx);
+    bar.setAttribute('aria-checked', state.vibrateFx ? 'true' : 'false');
+    pill.classList.toggle('on', state.vibrateFx);
+    txt.textContent = state.vibrateFx ? 'ON：ボタンを押すとスマホが振動' : 'OFF：バイブレーション無効';
+  }
+
   // Unified LCD Screen & Video-OFF Mode Controller
   function updateLcdViewMode() {
     const main = document.getElementById('lcd-main-view');
@@ -1695,9 +1813,9 @@
     }
   }
 
-  // Video-OFF Toggle Handler
+  // Video-OFF & Vibration Toggle Handlers
   document.getElementById('setting-video-off').addEventListener('click', () => {
-    playClick(1150);
+    playClick(1150, 0.025, 18);
     state.videoOff = !state.videoOff;
     if (state.videoOff) {
       state.thumbView = true;
@@ -1714,9 +1832,15 @@
     updateLcdViewMode();
   });
 
-  // =========================================================
-  // Playlist Reordering (Drag, Up/Down, Move to Top, Random, Reverse)
-  // =========================================================
+  document.getElementById('setting-vibrate').addEventListener('click', () => {
+    state.vibrateFx = !state.vibrateFx;
+    saveState();
+    updateVibrateUI();
+    playClick(state.vibrateFx ? 1200 : 780, 0.025, state.vibrateFx ? [20, 30, 20] : 0);
+    showToast(state.vibrateFx ? '📳 バイブレーション ON' : '📴 バイブレーション OFF');
+  });
+
+  // Playlist Reordering
   function syncActiveTrackAfterReorder(activeTrack, cursorTrack) {
     if (activeTrack) {
       const ni = state.playlist.indexOf(activeTrack);
@@ -1744,7 +1868,7 @@
     state.playlist.splice(targetIdx, 0, moved);
 
     syncActiveTrackAfterReorder(activeTrack, cursorTrack);
-    playClick(1080, 0.02);
+    playClick(1080, 0.02, 14);
   }
 
   function swapTracks(i, j) {
@@ -1755,11 +1879,12 @@
     [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
 
     syncActiveTrackAfterReorder(activeTrack, cursorTrack);
-    playClick(1080, 0.02);
+    playClick(1080, 0.02, 14);
   }
 
   function setReorderMode(enabled) {
     if (enabled && state.playlist.length < 2) {
+      vibrate([12, 20, 12]);
       showToast('2曲以上あると順番を入れ替えられます');
       return;
     }
@@ -1772,7 +1897,7 @@
     tb.classList.toggle('open', enabled);
     box.classList.toggle('reorder-mode', enabled);
     renderPlaylistUI();
-    playClick(enabled ? 1200 : 950);
+    playClick(enabled ? 1200 : 950, 0.025, 16);
   }
 
   document.getElementById('btn-reorder-mode').addEventListener('click', () => {
@@ -1791,7 +1916,7 @@
       [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
     }
     syncActiveTrackAfterReorder(activeTrack, cursorTrack);
-    playClick(1300, 0.03);
+    playClick(1300, 0.03, [14, 24, 14]);
     showToast('🔀 リストの順番をランダムに入れ替えました');
   });
   document.getElementById('btn-pl-reverse').addEventListener('click', () => {
@@ -1800,7 +1925,7 @@
     const cursorTrack = state.playlist[state.menuCursor];
     state.playlist.reverse();
     syncActiveTrackAfterReorder(activeTrack, cursorTrack);
-    playClick(1150, 0.03);
+    playClick(1150, 0.03, 18);
     showToast('⇅ リストを逆順に入れ替えました');
   });
 
@@ -1809,7 +1934,7 @@
     e.preventDefault();
     e.stopPropagation();
     row.classList.add('dragging');
-    playClick(1250, 0.015);
+    playClick(1250, 0.015, 14);
 
     let targetInsertIdx = fromIdx;
     const clearIndicators = () => {
@@ -1904,10 +2029,10 @@
       row.addEventListener('click', (e) => {
         if (state.reorderMode) return;
         if (e.target.closest('.pl-ctrl-group') || e.target.closest('.pl-drag-handle')) return;
+        vibrate(16);
         playTrackAt(i, true);
       });
 
-      // Drag from handle in normal mode, or anywhere on the row in reorder mode
       const handle = row.querySelector('.pl-drag-handle');
       handle.addEventListener('pointerdown', (e) => startRowDrag(e, row, i, box));
       if (state.reorderMode) {
@@ -1923,6 +2048,7 @@
       item.className = 'lcd-list-item' + (i === state.menuCursor ? ' selected' : '');
       item.textContent = `${String(i + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
       item.addEventListener('click', () => {
+        playClick(1100, 0.025, 16);
         state.menuCursor = i;
         state.menuOpen = false;
         updateLcdViewMode();
@@ -1959,6 +2085,7 @@
     box.querySelectorAll('.pl-del').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
+        playClick(700, 0.025, 18);
         const delIdx = Number(btn.dataset.del);
         const removed = state.playlist.splice(delIdx, 1)[0];
         if (removed && removed.type === 'local' && removed.localId) {
@@ -2002,7 +2129,7 @@
     checkAchievements();
     renderPlaylistUI();
     renderLCD();
-    playClick(1120);
+    playClick(1120, 0.025, 18);
     showToast(`📁 ${files.length}曲をプレイリストに追加しました（再生せず）`);
   }
 
@@ -2013,6 +2140,7 @@
   });
 
   const dropZone = document.getElementById('local-drop-zone');
+  dropZone.addEventListener('click', () => vibrate(14));
   dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
   dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
   dropZone.addEventListener('drop', (e) => {
@@ -2427,7 +2555,7 @@
     checkAchievements();
     renderPlaylistUI();
     renderLCD();
-    playClick(1120);
+    playClick(1120, 0.025, 16);
     showToast(`＋ 追加（再生せず）: ${trackObj.title}`);
   }
 
@@ -2437,6 +2565,7 @@
     saveState();
     checkAchievements();
     renderPlaylistUI();
+    playClick(1180, 0.025, 22);
     showToast(`▶ 追加＆再生: ${trackObj.title}`);
     playTrackAt(state.playlist.length - 1, true);
   }
@@ -2499,7 +2628,10 @@
       resBox.appendChild(row);
     });
 
-    document.getElementById('close-search-res').addEventListener('click', () => resBox.classList.remove('open'));
+    document.getElementById('close-search-res').addEventListener('click', () => {
+      vibrate(12);
+      resBox.classList.remove('open');
+    });
   }
 
   async function runSearchOrUrl(raw, directQueueOnly = false) {
@@ -2550,7 +2682,10 @@
         <a class="fallback-link-btn" href="https://m.youtube.com/results?search_query=${encodeURIComponent(raw)}" target="_blank" rel="noopener">▶ YouTubeで「${escapeHtml(raw)}」を検索</a>
       `;
       resBox.appendChild(fb);
-      document.getElementById('close-search-res').addEventListener('click', () => resBox.classList.remove('open'));
+      document.getElementById('close-search-res').addEventListener('click', () => {
+        vibrate(12);
+        resBox.classList.remove('open');
+      });
       return;
     }
 
@@ -2559,12 +2694,14 @@
 
   document.getElementById('search-form').addEventListener('submit', (e) => {
     e.preventDefault();
+    vibrate(15);
     const raw = document.getElementById('search-input').value.trim();
     if (!raw) return;
     runSearchOrUrl(raw, false);
   });
 
   document.getElementById('btn-add-url-only').addEventListener('click', () => {
+    vibrate(15);
     const raw = document.getElementById('search-input').value.trim();
     if (!raw) {
       showToast('上の欄にYouTubeのURLまたは曲名を入力してください');
@@ -2577,7 +2714,7 @@
   // Hardware Controls
   function guardHold() {
     if (state.hold) {
-      playClick(260, 0.04);
+      playClick(260, 0.04, [12, 24, 12]);
       showToast('🔒 HOLDロック中（右上のスイッチで解除）');
       return true;
     }
@@ -2586,7 +2723,7 @@
 
   document.getElementById('btn-menu').addEventListener('click', () => {
     if (guardHold()) return;
-    playClick(1050);
+    playClick(1050, 0.025, 16);
     state.menuOpen = !state.menuOpen;
     if (state.menuOpen) state.menuCursor = state.idx;
     updateLcdViewMode();
@@ -2595,7 +2732,7 @@
 
   document.getElementById('btn-disp').addEventListener('click', () => {
     if (guardHold()) return;
-    playClick(1100);
+    playClick(1100, 0.025, 16);
     state.menuOpen = false;
 
     if (state.videoOff) {
@@ -2626,7 +2763,7 @@
 
   document.getElementById('btn-mode').addEventListener('click', () => {
     if (guardHold()) return;
-    playClick(980);
+    playClick(980, 0.025, 16);
     if (state.repeat === 'ALL' && !state.shuffle) state.repeat = 'ONE';
     else if (state.repeat === 'ONE' && !state.shuffle) { state.repeat = 'ALL'; state.shuffle = true; }
     else if (state.shuffle) { state.shuffle = false; state.repeat = 'OFF'; }
@@ -2638,7 +2775,7 @@
 
   document.getElementById('btn-up').addEventListener('click', () => {
     if (guardHold()) return;
-    playClick(1200);
+    playClick(1200, 0.022, 13);
     if (state.menuOpen && state.playlist.length) {
       state.menuCursor = (state.menuCursor - 1 + state.playlist.length) % state.playlist.length;
       renderPlaylistUI();
@@ -2647,21 +2784,21 @@
 
   document.getElementById('btn-down').addEventListener('click', () => {
     if (guardHold()) return;
-    playClick(850);
+    playClick(850, 0.022, 13);
     if (state.menuOpen && state.playlist.length) {
       state.menuCursor = (state.menuCursor + 1) % state.playlist.length;
       renderPlaylistUI();
     } else changeVolume(-5);
   });
 
-  document.getElementById('side-vol-up').addEventListener('click', () => { if (!guardHold()) { playClick(1200); changeVolume(5); } });
-  document.getElementById('side-vol-down').addEventListener('click', () => { if (!guardHold()) { playClick(850); changeVolume(-5); } });
-  document.getElementById('btn-prev').addEventListener('click', () => { if (!guardHold()) { playClick(900); prevTrack(); } });
-  document.getElementById('btn-next').addEventListener('click', () => { if (!guardHold()) { playClick(900); nextTrack(); } });
+  document.getElementById('side-vol-up').addEventListener('click', () => { if (!guardHold()) { playClick(1200, 0.022, 13); changeVolume(5); } });
+  document.getElementById('side-vol-down').addEventListener('click', () => { if (!guardHold()) { playClick(850, 0.022, 13); changeVolume(-5); } });
+  document.getElementById('btn-prev').addEventListener('click', () => { if (!guardHold()) { playClick(900, 0.025, 16); prevTrack(); } });
+  document.getElementById('btn-next').addEventListener('click', () => { if (!guardHold()) { playClick(900, 0.025, 16); nextTrack(); } });
 
   document.getElementById('btn-play').addEventListener('click', () => {
     if (guardHold()) return;
-    playClick(1150);
+    playClick(1150, 0.028, 22);
     if (state.menuOpen) {
       state.menuOpen = false;
       updateLcdViewMode();
@@ -2673,6 +2810,7 @@
 
   document.getElementById('seek-bar').addEventListener('click', (e) => {
     if (guardHold() || !state.playlist.length) return;
+    vibrate(12);
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     if (state.activeSource === 'local' && isFinite(localAudio.duration) && localAudio.duration > 0) {
@@ -2686,7 +2824,7 @@
   document.getElementById('hold-switch').addEventListener('click', () => {
     state.hold = !state.hold;
     document.getElementById('hold-switch').classList.toggle('locked', state.hold);
-    playClick(state.hold ? 650 : 1250);
+    playClick(state.hold ? 650 : 1250, 0.028, state.hold ? [18, 28, 18] : 18);
     showToast(state.hold ? '🔒 HOLD ON' : '🔓 HOLD OFF');
   });
 
@@ -2713,7 +2851,7 @@
       `;
       if (isOwned) {
         card.addEventListener('click', () => {
-          playClick(1100);
+          playClick(1100, 0.025, 18);
           applySkin(s.id);
           renderSkinGrid();
           showToast(`🎨 ${s.name} を装着しました`);
@@ -2745,19 +2883,24 @@
         row.querySelector('button').addEventListener('click', () => {
           if (active) return;
           if (!owned) {
-            if (state.coins < it.price) { showToast(`コイン不足（必要: ${it.price} ¥）`); return; }
+            if (state.coins < it.price) {
+              vibrate([12, 24, 12]);
+              showToast(`コイン不足（必要: ${it.price} ¥）`);
+              return;
+            }
             state.coins -= it.price;
             state[ownedKey].push(it.id);
             showToast(`🛍 「${it.name}」を購入＆適用しました！`);
+            playClick(1250, 0.03, [20, 28, 30]);
           } else {
             showToast(`✨ 「${it.name}」に切り替えました`);
+            playClick(1150, 0.025, 16);
           }
           state[activeKey] = it.id;
           if (onEquip) onEquip();
           saveState();
           renderHUD();
           renderShop();
-          playClick(1250);
         });
         wrap.appendChild(row);
       });
@@ -2786,13 +2929,17 @@
       <button type="button" class="shop-btn buy" id="btn-rank-up">強化 500 ¥</button>
     `;
     rankCard.querySelector('#btn-rank-up').addEventListener('click', () => {
-      if (state.coins < 500) { showToast('コイン不足（必要: 500 ¥）'); return; }
+      if (state.coins < 500) {
+        vibrate([12, 24, 12]);
+        showToast('コイン不足（必要: 500 ¥）');
+        return;
+      }
       state.coins -= 500;
       state.tuneRank++;
       saveState();
       renderHUD();
       renderShop();
-      playClick(1450, 0.06);
+      playClick(1450, 0.06, [20, 30, 40]);
       showToast(`👑 RANK ${state.tuneRank}（${getRankTitle(state.tuneRank)}）に昇格！`);
     });
     rankSec.appendChild(rankCard);
@@ -2810,10 +2957,14 @@
 
   function executeGacha(count) {
     const cost = count === 10 ? 900 : 100;
-    if (state.coins < cost) { showToast(`コイン不足（必要: ${cost} COINS）`); return; }
+    if (state.coins < cost) {
+      vibrate([12, 24, 12]);
+      showToast(`コイン不足（必要: ${cost} COINS）`);
+      return;
+    }
     state.coins -= cost;
     state.pulls += count;
-    playClick(1400, 0.09);
+    playClick(1400, 0.09, count === 10 ? [25, 35, 25, 35, 55] : [22, 35, 38]);
 
     const cap = document.getElementById('gacha-cap');
     cap.classList.remove('shaking');
@@ -2887,24 +3038,29 @@
     state.soundFx = !state.soundFx;
     saveState();
     renderHUD();
-    if (state.soundFx) playClick(1100);
+    vibrate(14);
+    if (state.soundFx) playClick(1100, 0.025, 0);
   });
   document.getElementById('btn-open-skins').addEventListener('click', () => {
-    playClick(1050); renderSkinGrid(); renderShop(); renderHUD();
+    playClick(1050, 0.025, 16); renderSkinGrid(); renderShop(); renderHUD();
     document.getElementById('skins-modal').classList.add('open');
   });
   document.getElementById('btn-open-ach').addEventListener('click', () => {
-    playClick(1050); renderAchievements();
+    playClick(1050, 0.025, 16); renderAchievements();
     document.getElementById('ach-modal').classList.add('open');
   });
   document.querySelectorAll('[data-close]').forEach(btn => {
-    btn.addEventListener('click', () => document.getElementById(btn.dataset.close).classList.remove('open'));
+    btn.addEventListener('click', () => {
+      vibrate(12);
+      document.getElementById(btn.dataset.close).classList.remove('open');
+    });
   });
   document.querySelectorAll('.modal-backdrop').forEach(bg => {
     bg.addEventListener('click', (e) => { if (e.target === bg) bg.classList.remove('open'); });
   });
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
+      vibrate(12);
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const tab = btn.dataset.tab;
@@ -2917,6 +3073,7 @@
   document.getElementById('filter-bar').addEventListener('click', (e) => {
     const chip = e.target.closest('.filter-chip');
     if (!chip) return;
+    vibrate(12);
     document.querySelectorAll('#filter-bar .filter-chip').forEach(c => c.classList.remove('active'));
     chip.classList.add('active');
     state.rarFilter = chip.dataset.rar;
@@ -2961,11 +3118,13 @@
   setInterval(updateEQ, 85);
 
   openAudioDB();
+  initBatteryMonitor();
   applySkin(state.equipped);
   renderHUD();
   renderLCD();
   renderPlaylistUI();
   updateLcdViewMode();
+  updateVibrateUI();
 })();
 </script>
 </body>
