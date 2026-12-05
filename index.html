@@ -256,10 +256,10 @@
     display: flex; flex-direction: column; justify-content: space-between;
     padding-top: 5px; min-width: 0; min-height: 0;
   }
-  .track-meta-row { display: flex; align-items: center; justify-content: space-between; font-size: 10px; }
+  .track-meta-row { display: flex; align-items: center; justify-content: space-between; font-size: 10px; gap: 6px; }
   .codec-pill {
     border: 1px solid var(--lcd-fg); border-radius: 3px;
-    padding: 0 4px; font-size: 9px; font-weight: 800;
+    padding: 0 4px; font-size: 9px; font-weight: 800; white-space: nowrap;
   }
   .marquee-box { width: 100%; overflow: hidden; white-space: nowrap; margin-top: 3px; }
   .marquee-text {
@@ -484,7 +484,7 @@
     box-shadow: 0 10px 25px rgba(0,0,0,0.35);
   }
 
-  /* Quick Settings Grid (Video OFF & Vibration) */
+  /* Quick Settings Grid */
   .settings-stack {
     display: flex;
     flex-direction: column;
@@ -557,6 +557,56 @@
     background: #38bdf8;
     color: #082f49;
     border-color: #38bdf8;
+  }
+
+  /* Source Filter Segmented Bar (All / Local Only / YT Only) */
+  .source-filter-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+    background: rgba(2, 6, 23, 0.55);
+    padding: 4px;
+    border-radius: 12px;
+    border: 1px solid rgba(148, 163, 184, 0.2);
+  }
+  .sf-btn {
+    appearance: none; -webkit-appearance: none;
+    background: transparent;
+    border: 1px solid transparent;
+    color: #94a3b8;
+    border-radius: 8px;
+    padding: 7px 4px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.08s;
+    white-space: nowrap;
+  }
+  .sf-btn:active { transform: scale(0.96); }
+  .sf-btn.active[data-source="all"] {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: rgba(56, 189, 248, 0.65);
+    color: #e0f2fe;
+  }
+  .sf-btn.active[data-source="local"] {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(16, 185, 129, 0.7);
+    color: #a7f3d0;
+  }
+  .sf-btn.active[data-source="yt"] {
+    background: rgba(239, 68, 68, 0.22);
+    border-color: rgba(239, 68, 68, 0.7);
+    color: #fecaca;
+  }
+  .sf-cnt {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    opacity: 0.85;
   }
 
   .search-form { display: flex; gap: 6px; margin-bottom: 8px; }
@@ -1117,6 +1167,13 @@
       </div>
     </div>
 
+    <!-- Playback Source Filter (All / Local Only / YT Only) -->
+    <div class="source-filter-bar" id="source-filter-bar">
+      <button type="button" class="sf-btn active" data-source="all">すべて <span class="sf-cnt" id="cnt-all">0</span></button>
+      <button type="button" class="sf-btn" data-source="local">📁 ローカルのみ <span class="sf-cnt" id="cnt-local">0</span></button>
+      <button type="button" class="sf-btn" data-source="yt">▶ YTのみ <span class="sf-cnt" id="cnt-yt">0</span></button>
+    </div>
+
     <form class="search-form" id="search-form">
       <input type="text" class="search-input" id="search-input" placeholder="YouTube曲名検索 または URLを貼付" autocomplete="off">
       <button type="submit" class="search-btn" id="search-submit">🔍 検索</button>
@@ -1395,18 +1452,42 @@
 
     videoOff: Store.get('syt_video_off', false),
     thumbView: Store.get('syt_thumb_view', true),
+    sourceFilter: Store.get('syt_src_filter', 'all'), // 'all' | 'local' | 'yt'
 
     reorderMode: false,
     hold: false,
     menuOpen: false,
-    menuCursor: 0,
+    menuCursor: 0, // index within filtered list
     videoVisible: false,
     isPlaying: false,
     activeSource: 'none',
     rarFilter: 'ALL'
   };
 
+  if (!['all', 'local', 'yt'].includes(state.sourceFilter)) state.sourceFilter = 'all';
   if (state.idx >= state.playlist.length) state.idx = 0;
+
+  // Source Filter Helpers
+  function isTrackMatchingFilter(tr, filter = state.sourceFilter) {
+    if (!tr) return false;
+    if (filter === 'local') return tr.type === 'local';
+    if (filter === 'yt') return tr.type !== 'local';
+    return true;
+  }
+
+  function getFilteredIndices(filter = state.sourceFilter) {
+    const out = [];
+    for (let i = 0; i < state.playlist.length; i++) {
+      if (isTrackMatchingFilter(state.playlist[i], filter)) out.push(i);
+    }
+    return out;
+  }
+
+  function getFilterEmptyMsg() {
+    if (state.sourceFilter === 'local') return 'ローカル曲がありません。「端末の曲を追加」から追加してください';
+    if (state.sourceFilter === 'yt') return 'YouTube曲がありません。曲名検索またはURLから追加してください';
+    return 'プレイリストが空です。曲を追加してください';
+  }
 
   function saveState() {
     Store.set('syt_coins', state.coins);
@@ -1436,6 +1517,7 @@
     Store.set('syt_tune_rank', state.tuneRank);
     Store.set('syt_video_off', state.videoOff);
     Store.set('syt_thumb_view', state.thumbView);
+    Store.set('syt_src_filter', state.sourceFilter);
   }
 
   let toastTimer = null;
@@ -1729,6 +1811,19 @@
     txt.textContent = state.vibrateFx ? 'ON：ボタンを押すとスマホが振動' : 'OFF：バイブレーション無効';
   }
 
+  function updateSourceFilterUI() {
+    const totalAll = state.playlist.length;
+    const totalLocal = getFilteredIndices('local').length;
+    const totalYt = getFilteredIndices('yt').length;
+    document.getElementById('cnt-all').textContent = totalAll;
+    document.getElementById('cnt-local').textContent = totalLocal;
+    document.getElementById('cnt-yt').textContent = totalYt;
+
+    document.querySelectorAll('#source-filter-bar .sf-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.source === state.sourceFilter);
+    });
+  }
+
   // Unified LCD Screen & Video-OFF Mode Controller
   function updateLcdViewMode() {
     const main = document.getElementById('lcd-main-view');
@@ -1787,8 +1882,8 @@
     if (!track) {
       img.style.display = 'none';
       ph.style.display = 'flex';
-      disc.textContent = 'MP3';
-      phText.textContent = '曲を追加してください';
+      disc.textContent = state.sourceFilter === 'local' ? 'LOCAL' : state.sourceFilter === 'yt' ? 'YT' : 'MP3';
+      phText.textContent = state.sourceFilter === 'local' ? 'NO LOCAL TRACKS' : state.sourceFilter === 'yt' ? 'NO YT TRACKS' : '曲を追加してください';
       capTitle.textContent = 'NO TRACKS';
       capArtist.textContent = '-';
       return;
@@ -1819,16 +1914,26 @@
   }
 
   function renderLCD() {
-    const hasTracks = state.playlist.length > 0;
-    const track = hasTracks ? state.playlist[state.idx] : null;
-    document.getElementById('lcd-track-num').textContent = hasTracks
-      ? `TRACK ${String(state.idx + 1).padStart(2, '0')} / ${String(state.playlist.length).padStart(2, '0')}`
-      : 'TRACK 00 / 00';
+    const filtered = getFilteredIndices();
+    const hasFiltered = filtered.length > 0;
+    const posInFilter = filtered.indexOf(state.idx);
+    const track = hasFiltered
+      ? (posInFilter !== -1 ? state.playlist[state.idx] : state.playlist[filtered[0]])
+      : null;
+
+    const filterTag = state.sourceFilter === 'local' ? ' [LOC]' : state.sourceFilter === 'yt' ? ' [YT]' : '';
+    const displayNum = posInFilter !== -1 ? posInFilter + 1 : (hasFiltered ? 1 : 0);
+
+    document.getElementById('lcd-track-num').textContent = hasFiltered
+      ? `TRACK ${String(displayNum).padStart(2, '0')} / ${String(filtered.length).padStart(2, '0')}${filterTag}`
+      : `TRACK 00 / 00${filterTag}`;
+
     document.getElementById('lcd-codec').textContent = !track
-      ? 'EMPTY'
+      ? (state.sourceFilter === 'local' ? 'LOCAL ONLY' : state.sourceFilter === 'yt' ? 'YT ONLY' : 'EMPTY')
       : track.type === 'local'
-        ? (track.format || 'LOCAL')
-        : state.videoOff ? 'THUMB-ONLY' : 'YT-AUDIO';
+        ? (state.sourceFilter === 'local' ? `LOC:${track.format || 'FILE'}` : (track.format || 'LOCAL'))
+        : state.videoOff ? 'THUMB-ONLY' : (state.sourceFilter === 'yt' ? 'YT-ONLY' : 'YT-AUDIO');
+
     document.getElementById('lcd-vol').textContent = state.vol;
 
     document.getElementById('lcd-shf').className = state.shuffle ? 'flag-on' : 'flag-dim';
@@ -1838,7 +1943,9 @@
 
     const titleEl = document.getElementById('lcd-title');
     const boxEl = document.getElementById('marquee-box');
-    titleEl.textContent = track ? track.title : 'NO TRACKS';
+    titleEl.textContent = track
+      ? track.title
+      : (state.sourceFilter === 'local' ? 'NO LOCAL TRACKS' : state.sourceFilter === 'yt' ? 'NO YT TRACKS' : 'NO TRACKS');
     titleEl.classList.remove('scrolling');
     requestAnimationFrame(() => {
       const diff = titleEl.scrollWidth - boxEl.clientWidth;
@@ -1849,17 +1956,17 @@
     });
     document.getElementById('lcd-artist').textContent = track
       ? (track.artist || (track.type === 'local' ? 'Local File' : 'YouTube'))
-      : '下の検索 または 端末ファイルから曲を追加';
+      : getFilterEmptyMsg();
     document.getElementById('lcd-state').textContent = state.isPlaying ? '▶ PLAY' : '■ STOP';
     document.getElementById('btn-play').textContent = state.isPlaying ? '❚❚' : '▶';
 
     renderThumbnailView(track);
 
-    if (!hasTracks) {
+    if (!hasFiltered) {
       document.getElementById('lcd-cur').textContent = '00:00';
       document.getElementById('lcd-dur').textContent = '00:00';
       document.getElementById('seek-fill').style.width = '0%';
-      document.getElementById('lcd-status-mid').textContent = 'ADD TRACKS';
+      document.getElementById('lcd-status-mid').textContent = state.sourceFilter === 'local' ? 'LOCAL ONLY' : state.sourceFilter === 'yt' ? 'YT ONLY' : 'ADD TRACKS';
     }
   }
 
@@ -1890,52 +1997,103 @@
     showToast(state.vibrateFx ? '📳 バイブレーション ON' : '📴 バイブレーション OFF');
   });
 
-  // Playlist Reordering
-  function syncActiveTrackAfterReorder(activeTrack, cursorTrack) {
+  // Playback Source Filter Switch Handler (All / Local Only / YT Only)
+  document.getElementById('source-filter-bar').addEventListener('click', (e) => {
+    const btn = e.target.closest('.sf-btn');
+    if (!btn) return;
+    const nextFilter = btn.dataset.source;
+    if (!nextFilter || nextFilter === state.sourceFilter) return;
+
+    playClick(1120, 0.025, 18);
+    const wasPlaying = state.isPlaying;
+    state.sourceFilter = nextFilter;
+
+    const filtered = getFilteredIndices();
+    const curMatches = filtered.includes(state.idx);
+
+    if (!filtered.length) {
+      if (wasPlaying) stopAllPlayback();
+      state.menuCursor = 0;
+    } else if (!curMatches) {
+      state.idx = filtered[0];
+      state.menuCursor = 0;
+      if (wasPlaying) {
+        playTrackAt(filtered[0], true);
+      } else {
+        stopAllPlayback();
+      }
+    } else {
+      state.menuCursor = filtered.indexOf(state.idx);
+    }
+
+    saveState();
+    updateSourceFilterUI();
+    renderPlaylistUI();
+    renderLCD();
+    updateLcdViewMode();
+
+    const labelMap = {
+      all: '🎵 すべての曲を再生対象にしました',
+      local: '📁 ローカル曲のみ再生モード ON',
+      yt: '▶ YouTube曲のみ再生モード ON'
+    };
+    showToast(labelMap[nextFilter]);
+  });
+
+  // Playlist Reordering (Filter-Aware)
+  function syncActiveTrackAfterReorder(activeTrack) {
     if (activeTrack) {
       const ni = state.playlist.indexOf(activeTrack);
       if (ni !== -1) state.idx = ni;
     }
-    if (cursorTrack) {
-      const nc = state.playlist.indexOf(cursorTrack);
-      if (nc !== -1) state.menuCursor = nc;
-    }
+    const filtered = getFilteredIndices();
+    const pos = filtered.indexOf(state.idx);
+    if (pos !== -1) state.menuCursor = pos;
+    else state.menuCursor = 0;
+
     saveState();
     renderPlaylistUI();
     renderLCD();
   }
 
-  function reorderPlaylist(fromIdx, insertIdx) {
-    if (fromIdx === insertIdx || fromIdx < 0 || fromIdx >= state.playlist.length) return;
-    let targetIdx = insertIdx;
-    if (fromIdx < targetIdx) targetIdx--;
-    if (fromIdx === targetIdx) return;
+  function reorderFilteredPlaylist(fromFilterPos, insertFilterPos) {
+    const filtered = getFilteredIndices();
+    if (fromFilterPos < 0 || fromFilterPos >= filtered.length) return;
+    let targetFilterPos = insertFilterPos;
+    if (fromFilterPos < targetFilterPos) targetFilterPos--;
+    if (fromFilterPos === targetFilterPos || targetFilterPos < 0 || targetFilterPos >= filtered.length) return;
 
     const activeTrack = state.playlist[state.idx];
-    const cursorTrack = state.playlist[state.menuCursor];
+    // Reorder only the subset of tracks in the filtered slots while keeping other-source tracks in place
+    const subsetTracks = filtered.map(i => state.playlist[i]);
+    const [moved] = subsetTracks.splice(fromFilterPos, 1);
+    subsetTracks.splice(targetFilterPos, 0, moved);
+    filtered.forEach((origIdx, k) => {
+      state.playlist[origIdx] = subsetTracks[k];
+    });
 
-    const [moved] = state.playlist.splice(fromIdx, 1);
-    state.playlist.splice(targetIdx, 0, moved);
-
-    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    syncActiveTrackAfterReorder(activeTrack);
     playClick(1080, 0.02, 14);
   }
 
-  function swapTracks(i, j) {
-    if (i < 0 || j < 0 || i >= state.playlist.length || j >= state.playlist.length || i === j) return;
+  function swapFilteredTracks(posA, posB) {
+    const filtered = getFilteredIndices();
+    if (posA < 0 || posB < 0 || posA >= filtered.length || posB >= filtered.length || posA === posB) return;
+    const origA = filtered[posA];
+    const origB = filtered[posB];
     const activeTrack = state.playlist[state.idx];
-    const cursorTrack = state.playlist[state.menuCursor];
 
-    [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
+    [state.playlist[origA], state.playlist[origB]] = [state.playlist[origB], state.playlist[origA]];
 
-    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    syncActiveTrackAfterReorder(activeTrack);
     playClick(1080, 0.02, 14);
   }
 
   function setReorderMode(enabled) {
-    if (enabled && state.playlist.length < 2) {
+    const filtered = getFilteredIndices();
+    if (enabled && filtered.length < 2) {
       vibrate([12, 20, 12]);
-      showToast('2曲以上あると順番を入れ替えられます');
+      showToast('表示中の曲が2曲以上あると順番を入れ替えられます');
       return;
     }
     state.reorderMode = enabled;
@@ -1958,35 +2116,39 @@
     showToast('✓ プレイリストの順番を保存しました');
   });
   document.getElementById('btn-pl-shuffle').addEventListener('click', () => {
-    if (state.playlist.length < 2) return;
+    const filtered = getFilteredIndices();
+    if (filtered.length < 2) return;
     const activeTrack = state.playlist[state.idx];
-    const cursorTrack = state.playlist[state.menuCursor];
-    for (let i = state.playlist.length - 1; i > 0; i--) {
+    const subset = filtered.map(i => state.playlist[i]);
+    for (let i = subset.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
+      [subset[i], subset[j]] = [subset[j], subset[i]];
     }
-    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    filtered.forEach((origIdx, k) => { state.playlist[origIdx] = subset[k]; });
+    syncActiveTrackAfterReorder(activeTrack);
     playClick(1300, 0.03, [14, 24, 14]);
-    showToast('🔀 リストの順番をランダムに入れ替えました');
+    showToast('🔀 表示中のリストをランダムに入れ替えました');
   });
   document.getElementById('btn-pl-reverse').addEventListener('click', () => {
-    if (state.playlist.length < 2) return;
+    const filtered = getFilteredIndices();
+    if (filtered.length < 2) return;
     const activeTrack = state.playlist[state.idx];
-    const cursorTrack = state.playlist[state.menuCursor];
-    state.playlist.reverse();
-    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    const subset = filtered.map(i => state.playlist[i]).reverse();
+    filtered.forEach((origIdx, k) => { state.playlist[origIdx] = subset[k]; });
+    syncActiveTrackAfterReorder(activeTrack);
     playClick(1150, 0.03, 18);
-    showToast('⇅ リストを逆順に入れ替えました');
+    showToast('⇅ 表示中のリストを逆順に入れ替えました');
   });
 
-  function startRowDrag(e, row, fromIdx, box) {
-    if (state.playlist.length < 2) return;
+  function startRowDrag(e, row, fromFilterPos, box) {
+    const filtered = getFilteredIndices();
+    if (filtered.length < 2) return;
     e.preventDefault();
     e.stopPropagation();
     row.classList.add('dragging');
     playClick(1250, 0.015, 14);
 
-    let targetInsertIdx = fromIdx;
+    let targetInsertPos = fromFilterPos;
     const clearIndicators = () => {
       box.querySelectorAll('.pl-row').forEach(r => r.classList.remove('drop-above', 'drop-below'));
     };
@@ -1999,17 +2161,17 @@
 
       clearIndicators();
       const rows = Array.from(box.querySelectorAll('.pl-row'));
-      targetInsertIdx = rows.length;
+      targetInsertPos = rows.length;
       for (let rIdx = 0; rIdx < rows.length; rIdx++) {
         const rect = rows[rIdx].getBoundingClientRect();
         const mid = rect.top + rect.height / 2;
         if (ev.clientY < mid) {
-          targetInsertIdx = rIdx;
-          if (rIdx !== fromIdx) rows[rIdx].classList.add('drop-above');
+          targetInsertPos = rIdx;
+          if (rIdx !== fromFilterPos) rows[rIdx].classList.add('drop-above');
           return;
         }
       }
-      if (rows.length && rows.length - 1 !== fromIdx) {
+      if (rows.length && rows.length - 1 !== fromFilterPos) {
         rows[rows.length - 1].classList.add('drop-below');
       }
     };
@@ -2020,7 +2182,7 @@
       window.removeEventListener('pointercancel', onEnd);
       row.classList.remove('dragging');
       clearIndicators();
-      reorderPlaylist(fromIdx, targetInsertIdx);
+      reorderFilteredPlaylist(fromFilterPos, targetInsertPos);
     };
 
     window.addEventListener('pointermove', onMove, { passive: false });
@@ -2028,41 +2190,44 @@
     window.addEventListener('pointercancel', onEnd);
   }
 
-  // Render LCD Paginated Playlist (5 Tracks Per Page)
+  // Render LCD Paginated Playlist (5 Tracks Per Page, Filter-Aware)
   function renderLcdListView() {
     const lcdList = document.getElementById('lcd-list-view');
     lcdList.innerHTML = '';
 
-    if (!state.playlist.length) {
-      lcdList.innerHTML = `<div class="lcd-list-items"><div class="lcd-list-item">NO TRACKS IN LIST</div></div>`;
+    const filtered = getFilteredIndices();
+    if (!filtered.length) {
+      const msg = state.sourceFilter === 'local' ? 'NO LOCAL TRACKS' : state.sourceFilter === 'yt' ? 'NO YT TRACKS' : 'NO TRACKS IN LIST';
+      lcdList.innerHTML = `<div class="lcd-list-items"><div class="lcd-list-item">${msg}</div></div>`;
       return;
     }
 
     if (state.menuCursor < 0) state.menuCursor = 0;
-    if (state.menuCursor >= state.playlist.length) state.menuCursor = state.playlist.length - 1;
+    if (state.menuCursor >= filtered.length) state.menuCursor = filtered.length - 1;
 
-    const totalPages = Math.max(1, Math.ceil(state.playlist.length / LCD_PAGE_SIZE));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / LCD_PAGE_SIZE));
     const currentPage = Math.floor(state.menuCursor / LCD_PAGE_SIZE);
-    const startIdx = currentPage * LCD_PAGE_SIZE;
-    const endIdx = Math.min(state.playlist.length, startIdx + LCD_PAGE_SIZE);
+    const startPos = currentPage * LCD_PAGE_SIZE;
+    const endPos = Math.min(filtered.length, startPos + LCD_PAGE_SIZE);
 
     const itemsWrap = document.createElement('div');
     itemsWrap.className = 'lcd-list-items';
 
-    for (let i = startIdx; i < endIdx; i++) {
-      const tr = state.playlist[i];
+    for (let pos = startPos; pos < endPos; pos++) {
+      const origIdx = filtered[pos];
+      const tr = state.playlist[origIdx];
       const isLoc = tr.type === 'local';
       const item = document.createElement('div');
-      item.className = 'lcd-list-item' + (i === state.menuCursor ? ' selected' : '');
-      const playMark = i === state.idx ? '▶' : '';
-      item.textContent = `${playMark}${String(i + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
+      item.className = 'lcd-list-item' + (pos === state.menuCursor ? ' selected' : '');
+      const playMark = origIdx === state.idx ? '▶' : '';
+      item.textContent = `${playMark}${String(pos + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
       item.addEventListener('click', () => {
         if (guardHold()) return;
         playClick(1100, 0.025, 16);
-        state.menuCursor = i;
+        state.menuCursor = pos;
         state.menuOpen = false;
         updateLcdViewMode();
-        playTrackAt(i, true);
+        playTrackAt(origIdx, true);
       });
       itemsWrap.appendChild(item);
     }
@@ -2084,8 +2249,9 @@
       renderLcdListView();
     });
 
+    const fPrefix = state.sourceFilter === 'local' ? 'LOC ' : state.sourceFilter === 'yt' ? 'YT ' : '';
     const pageInfo = document.createElement('span');
-    pageInfo.textContent = `PAGE ${currentPage + 1}/${totalPages} (${startIdx + 1}-${endIdx})`;
+    pageInfo.textContent = `${fPrefix}P.${currentPage + 1}/${totalPages} (${startPos + 1}-${endPos})`;
 
     const nextPageBtn = document.createElement('button');
     nextPageBtn.type = 'button';
@@ -2112,12 +2278,17 @@
   function renderPlaylistUI() {
     const box = document.getElementById('playlist-box');
     const hint = document.getElementById('pl-hint');
-    document.getElementById('pl-count').textContent = `${state.playlist.length}曲`;
+    const filtered = getFilteredIndices();
+
+    updateSourceFilterUI();
+    document.getElementById('pl-count').textContent = state.sourceFilter === 'all'
+      ? `${state.playlist.length}曲`
+      : `${filtered.length} / ${state.playlist.length}曲`;
     box.innerHTML = '';
 
     renderLcdListView();
 
-    if (state.playlist.length < 2 && state.reorderMode) {
+    if (filtered.length < 2 && state.reorderMode) {
       state.reorderMode = false;
       document.getElementById('btn-reorder-mode').classList.remove('active');
       document.getElementById('btn-reorder-mode').textContent = '↕ 並び替え';
@@ -2125,33 +2296,39 @@
       box.classList.remove('reorder-mode');
     }
 
-    if (!state.playlist.length) {
+    if (!filtered.length) {
       hint.style.display = 'none';
-      box.innerHTML = `<div class="pl-empty">プレイリストは空です<br>上のYouTube検索 または「端末の曲を追加」から曲を入れてください</div>`;
+      const emptyHtml = state.sourceFilter === 'local'
+        ? 'ローカル曲はまだありません<br>上の「📁 端末の曲を追加」から音声ファイルを追加してください'
+        : state.sourceFilter === 'yt'
+          ? 'YouTube曲はまだありません<br>上のYouTube検索またはURLから曲を追加してください'
+          : 'プレイリストは空です<br>上のYouTube検索 または「端末の曲を追加」から曲を入れてください';
+      box.innerHTML = `<div class="pl-empty">${emptyHtml}</div>`;
       return;
     }
 
-    hint.style.display = (!state.reorderMode && state.playlist.length > 1) ? 'flex' : 'none';
+    hint.style.display = (!state.reorderMode && filtered.length > 1) ? 'flex' : 'none';
 
-    state.playlist.forEach((tr, i) => {
+    filtered.forEach((origIdx, pos) => {
+      const tr = state.playlist[origIdx];
       const isLoc = tr.type === 'local';
       const row = document.createElement('div');
-      row.className = 'pl-row' + (i === state.idx ? ' active' : '');
-      row.dataset.index = i;
+      row.className = 'pl-row' + (origIdx === state.idx ? ' active' : '');
+      row.dataset.pos = pos;
       row.innerHTML = `
         <span class="pl-drag-handle" title="ドラッグで並び替え">⋮⋮</span>
-        <span class="pl-idx">${i === state.idx ? '▶' : String(i + 1).padStart(2, '0')}</span>
+        <span class="pl-idx">${origIdx === state.idx ? '▶' : String(pos + 1).padStart(2, '0')}</span>
         <span class="pl-tag ${isLoc ? 'loc' : 'yt'}">${isLoc ? (tr.format || 'FILE') : 'YT'}</span>
         <div class="pl-meta">
           <div class="pl-title">${escapeHtml(tr.title)}</div>
           <div class="pl-artist">${escapeHtml(tr.artist || (isLoc ? 'Local Audio' : 'YouTube'))}</div>
         </div>
         <div class="pl-ctrl-group">
-          <button type="button" class="pl-move-btn" data-up="${i}" title="1つ上へ" ${i === 0 ? 'disabled' : ''}>▲</button>
-          <button type="button" class="pl-move-btn" data-down="${i}" title="1つ下へ" ${i === state.playlist.length - 1 ? 'disabled' : ''}>▼</button>
+          <button type="button" class="pl-move-btn" data-up="${pos}" title="1つ上へ" ${pos === 0 ? 'disabled' : ''}>▲</button>
+          <button type="button" class="pl-move-btn" data-down="${pos}" title="1つ下へ" ${pos === filtered.length - 1 ? 'disabled' : ''}>▼</button>
           ${state.reorderMode
-            ? `<button type="button" class="pl-move-btn top-btn" data-top="${i}" title="一番上へ移動" ${i === 0 ? 'disabled' : ''}>⤒</button>`
-            : `<button type="button" class="pl-del" data-del="${i}" title="削除">✕</button>`
+            ? `<button type="button" class="pl-move-btn top-btn" data-top="${pos}" title="一番上へ移動" ${pos === 0 ? 'disabled' : ''}>⤒</button>`
+            : `<button type="button" class="pl-del" data-del="${origIdx}" title="削除">✕</button>`
           }
         </div>
       `;
@@ -2160,15 +2337,15 @@
         if (state.reorderMode) return;
         if (e.target.closest('.pl-ctrl-group') || e.target.closest('.pl-drag-handle')) return;
         vibrate(16);
-        playTrackAt(i, true);
+        playTrackAt(origIdx, true);
       });
 
       const handle = row.querySelector('.pl-drag-handle');
-      handle.addEventListener('pointerdown', (e) => startRowDrag(e, row, i, box));
+      handle.addEventListener('pointerdown', (e) => startRowDrag(e, row, pos, box));
       if (state.reorderMode) {
         row.addEventListener('pointerdown', (e) => {
           if (e.target.closest('.pl-ctrl-group') || e.target.closest('.pl-drag-handle')) return;
-          startRowDrag(e, row, i, box);
+          startRowDrag(e, row, pos, box);
         });
       }
 
@@ -2178,24 +2355,24 @@
     box.querySelectorAll('[data-up]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const idx = Number(btn.dataset.up);
-        swapTracks(idx, idx - 1);
+        const pos = Number(btn.dataset.up);
+        swapFilteredTracks(pos, pos - 1);
       });
     });
 
     box.querySelectorAll('[data-down]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const idx = Number(btn.dataset.down);
-        swapTracks(idx, idx + 1);
+        const pos = Number(btn.dataset.down);
+        swapFilteredTracks(pos, pos + 1);
       });
     });
 
     box.querySelectorAll('[data-top]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const idx = Number(btn.dataset.top);
-        reorderPlaylist(idx, 0);
+        const pos = Number(btn.dataset.top);
+        reorderFilteredPlaylist(pos, 0);
         showToast('⤒ 一番上へ移動しました');
       });
     });
@@ -2211,8 +2388,17 @@
         }
         if (delIdx === state.idx) stopAllPlayback();
         else if (delIdx < state.idx) state.idx--;
-        if (state.idx >= state.playlist.length) state.idx = Math.max(0, state.playlist.length - 1);
-        if (state.menuCursor >= state.playlist.length) state.menuCursor = Math.max(0, state.playlist.length - 1);
+
+        const nextFiltered = getFilteredIndices();
+        if (!nextFiltered.length) {
+          state.idx = 0;
+          state.menuCursor = 0;
+        } else if (!nextFiltered.includes(state.idx)) {
+          state.idx = nextFiltered[0];
+          state.menuCursor = 0;
+        } else {
+          state.menuCursor = Math.min(state.menuCursor, nextFiltered.length - 1);
+        }
         saveState();
         renderPlaylistUI();
         renderLCD();
@@ -2227,7 +2413,8 @@
       showToast('音声ファイル（MP3 / M4A / WAV等）を選択してください');
       return;
     }
-    const wasEmpty = state.playlist.length === 0;
+    const prevFilteredLen = getFilteredIndices().length;
+    const firstNewIdx = state.playlist.length;
     for (const file of files) {
       const localId = 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
@@ -2243,7 +2430,9 @@
       });
       state.localAdds++;
     }
-    if (wasEmpty) state.idx = 0;
+    if (prevFilteredLen === 0 && (state.sourceFilter === 'all' || state.sourceFilter === 'local')) {
+      state.idx = firstNewIdx;
+    }
     saveState();
     checkAchievements();
     renderPlaylistUI();
@@ -2503,13 +2692,23 @@
     try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
   }
 
-  async function playTrackAt(index, autoplay = true) {
+  async function playTrackAt(origIndex, autoplay = true) {
     if (!state.playlist.length) {
       showToast('プレイリストが空です。曲を追加してください');
       return;
     }
-    state.idx = (index + state.playlist.length) % state.playlist.length;
+    state.idx = (origIndex + state.playlist.length) % state.playlist.length;
     const tr = state.playlist[state.idx];
+
+    // If user explicitly plays a track outside current filter (e.g. from search results "▶再生"), auto-switch filter to 'all'
+    if (!isTrackMatchingFilter(tr)) {
+      state.sourceFilter = 'all';
+    }
+
+    const filtered = getFilteredIndices();
+    const pos = filtered.indexOf(state.idx);
+    if (pos !== -1) state.menuCursor = pos;
+
     saveState();
     renderLCD();
     renderPlaylistUI();
@@ -2584,10 +2783,16 @@
   }
 
   function togglePlayPause() {
-    if (!state.playlist.length) {
-      showToast('先に曲を追加してください');
+    const filtered = getFilteredIndices();
+    if (!filtered.length) {
+      showToast(getFilterEmptyMsg());
       return;
     }
+    if (!filtered.includes(state.idx)) {
+      playTrackAt(filtered[0], true);
+      return;
+    }
+
     const tr = state.playlist[state.idx];
     if (tr.type === 'local') {
       if (state.activeSource !== 'local' || !localAudio.src) {
@@ -2617,29 +2822,42 @@
   }
 
   function nextTrack() {
-    if (!state.playlist.length) return;
-    if (state.shuffle && state.playlist.length > 1) {
-      let r = state.idx;
-      while (r === state.idx) r = Math.floor(Math.random() * state.playlist.length);
-      playTrackAt(r, true);
+    const filtered = getFilteredIndices();
+    if (!filtered.length) {
+      showToast(getFilterEmptyMsg());
+      return;
+    }
+    const curPos = filtered.indexOf(state.idx);
+    if (state.shuffle && filtered.length > 1) {
+      let nextPos = curPos;
+      while (nextPos === curPos) nextPos = Math.floor(Math.random() * filtered.length);
+      playTrackAt(filtered[nextPos], true);
     } else {
-      playTrackAt(state.idx + 1, true);
+      const nextPos = curPos === -1 ? 0 : (curPos + 1) % filtered.length;
+      playTrackAt(filtered[nextPos], true);
     }
   }
 
   function prevTrack() {
-    if (!state.playlist.length) return;
+    const filtered = getFilteredIndices();
+    if (!filtered.length) {
+      showToast(getFilterEmptyMsg());
+      return;
+    }
     if (state.activeSource === 'local' && localAudio.currentTime > 4) {
       localAudio.currentTime = 0;
     } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getCurrentTime() > 4) {
       ytPlayer.seekTo(0, true);
     } else {
-      playTrackAt(state.idx - 1, true);
+      const curPos = filtered.indexOf(state.idx);
+      const prevPos = curPos === -1 ? filtered.length - 1 : (curPos - 1 + filtered.length) % filtered.length;
+      playTrackAt(filtered[prevPos], true);
     }
   }
 
   function handleTrackEnded() {
-    if (!state.playlist.length) return;
+    const filtered = getFilteredIndices();
+    if (!filtered.length) return;
     if (state.repeat === 'ONE') {
       if (state.activeSource === 'local') {
         localAudio.currentTime = 0;
@@ -2648,11 +2866,14 @@
         ytPlayer.seekTo(0, true);
         ytPlayer.playVideo();
       }
-    } else if (state.repeat === 'ALL' || state.idx < state.playlist.length - 1) {
-      nextTrack();
     } else {
-      state.isPlaying = false;
-      renderLCD();
+      const curPos = filtered.indexOf(state.idx);
+      if (state.repeat === 'ALL' || state.shuffle || (curPos !== -1 && curPos < filtered.length - 1)) {
+        nextTrack();
+      } else {
+        state.isPlaying = false;
+        renderLCD();
+      }
     }
   }
 
@@ -2666,10 +2887,13 @@
 
   // Add Track Helpers (Queue-Only vs Add & Play)
   function addTrackOnly(trackObj) {
-    const wasEmpty = state.playlist.length === 0;
+    const prevFilteredLen = getFilteredIndices().length;
+    const newIdx = state.playlist.length;
     state.playlist.push(trackObj);
     state.searches++;
-    if (wasEmpty) state.idx = 0;
+    if (prevFilteredLen === 0 && isTrackMatchingFilter(trackObj)) {
+      state.idx = newIdx;
+    }
     saveState();
     checkAchievements();
     renderPlaylistUI();
@@ -2844,7 +3068,11 @@
     if (guardHold()) return;
     playClick(1050, 0.025, 16);
     state.menuOpen = !state.menuOpen;
-    if (state.menuOpen) state.menuCursor = state.idx;
+    if (state.menuOpen) {
+      const filtered = getFilteredIndices();
+      const pos = filtered.indexOf(state.idx);
+      state.menuCursor = pos !== -1 ? pos : 0;
+    }
     updateLcdViewMode();
     if (state.menuOpen) renderLcdListView();
   });
@@ -2895,8 +3123,9 @@
   document.getElementById('btn-up').addEventListener('click', () => {
     if (guardHold()) return;
     playClick(1200, 0.022, 13);
-    if (state.menuOpen && state.playlist.length) {
-      state.menuCursor = (state.menuCursor - 1 + state.playlist.length) % state.playlist.length;
+    const filtered = getFilteredIndices();
+    if (state.menuOpen && filtered.length) {
+      state.menuCursor = (state.menuCursor - 1 + filtered.length) % filtered.length;
       renderLcdListView();
     } else changeVolume(5);
   });
@@ -2904,8 +3133,9 @@
   document.getElementById('btn-down').addEventListener('click', () => {
     if (guardHold()) return;
     playClick(850, 0.022, 13);
-    if (state.menuOpen && state.playlist.length) {
-      state.menuCursor = (state.menuCursor + 1) % state.playlist.length;
+    const filtered = getFilteredIndices();
+    if (state.menuOpen && filtered.length) {
+      state.menuCursor = (state.menuCursor + 1) % filtered.length;
       renderLcdListView();
     } else changeVolume(-5);
   });
@@ -2919,16 +3149,20 @@
     if (guardHold()) return;
     playClick(1150, 0.028, 22);
     if (state.menuOpen) {
+      const filtered = getFilteredIndices();
       state.menuOpen = false;
       updateLcdViewMode();
-      if (state.playlist.length) playTrackAt(state.menuCursor, true);
+      if (filtered.length) {
+        const targetOrig = filtered[Math.max(0, Math.min(filtered.length - 1, state.menuCursor))];
+        playTrackAt(targetOrig, true);
+      }
     } else {
       togglePlayPause();
     }
   });
 
   document.getElementById('seek-bar').addEventListener('click', (e) => {
-    if (guardHold() || !state.playlist.length) return;
+    if (guardHold() || !getFilteredIndices().length) return;
     vibrate(12);
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
