@@ -184,10 +184,11 @@
   }
   .yt-stage {
     position: absolute; inset: 0; z-index: 2;
-    opacity: 0.04; pointer-events: none; background: #000;
+    opacity: 0.03; pointer-events: none; background: #000;
     transition: opacity 0.25s ease;
   }
   .yt-stage.video-visible { opacity: 1; pointer-events: auto; z-index: 15; }
+  .yt-stage.video-off-hidden { opacity: 0.005 !important; pointer-events: none !important; z-index: 1 !important; }
   .yt-stage iframe, .yt-stage #yt-player { width: 100% !important; height: 100% !important; border: 0; }
   .lcd-glare {
     position: absolute; inset: 0;
@@ -197,7 +198,7 @@
     pointer-events: none; z-index: 20;
   }
   .lcd-top {
-    position: relative; z-index: 5;
+    position: relative; z-index: 7;
     display: flex; align-items: center; justify-content: space-between;
     font-size: 10px; font-weight: 700;
     border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
@@ -244,6 +245,65 @@
   .eq-seg.on-top { background: var(--eq-top); box-shadow: 0 0 4px var(--eq-top); }
   .eq-seg.peak { background: #ffffff; box-shadow: 0 0 5px #ffffff; }
 
+  /* Thumbnail-Only LCD View */
+  .lcd-thumb-view {
+    position: relative; z-index: 6; flex: 1;
+    display: none; align-items: center; justify-content: center;
+    padding: 5px 0; min-height: 0; overflow: hidden;
+  }
+  .lcd-thumb-view.active { display: flex; }
+  .thumb-frame {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #060a12;
+    border: 1px solid rgba(255,255,255,0.18);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .thumb-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .thumb-placeholder {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; color: var(--lcd-fg); text-align: center; padding: 8px;
+  }
+  .thumb-disc {
+    width: 46px; height: 46px; border-radius: 50%;
+    border: 2px solid var(--lcd-fg);
+    background: radial-gradient(circle, var(--lcd-bg) 22%, rgba(255,255,255,0.12) 24%, transparent 65%);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 900;
+    box-shadow: 0 0 12px var(--lcd-glow);
+  }
+  .thumb-disc.spin { animation: discSpin 5s linear infinite; }
+  @keyframes discSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .thumb-badge {
+    position: absolute; top: 5px; right: 5px;
+    background: rgba(2, 6, 23, 0.78);
+    border: 1px solid var(--lcd-fg);
+    color: var(--lcd-fg);
+    font-size: 8px; font-weight: 900;
+    padding: 1px 5px; border-radius: 4px;
+    letter-spacing: 0.05em;
+  }
+  .thumb-caption {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(transparent, rgba(2, 6, 23, 0.92) 45%);
+    padding: 12px 7px 4px;
+    text-align: left;
+  }
+  .thumb-cap-title {
+    font-size: 11px; font-weight: 800; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .thumb-cap-sub {
+    font-size: 9px; color: var(--lcd-fg); opacity: 0.9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
   .lcd-list {
     position: relative; z-index: 6; flex: 1; display: none;
     flex-direction: column; gap: 2px; overflow-y: auto; padding: 4px 0;
@@ -257,7 +317,7 @@
   }
   .lcd-list-item.selected { background: var(--lcd-fg); color: #090d16; font-weight: 800; }
 
-  .lcd-bottom { position: relative; z-index: 5; }
+  .lcd-bottom { position: relative; z-index: 7; }
   .seek-bar {
     width: 100%; height: 6px; background: rgba(255,255,255,0.14);
     border-radius: 3px; overflow: hidden; cursor: pointer; margin-bottom: 4px;
@@ -336,10 +396,77 @@
     border-radius: 18px; padding: 14px;
     box-shadow: 0 10px 25px rgba(0,0,0,0.35);
   }
-  .deck-title {
-    font-size: 12px; font-weight: 800; letter-spacing: 0.06em; color: #38bdf8;
-    margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;
+
+  /* Video-OFF / Thumbnail-Only Setting Row */
+  .setting-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(30, 41, 59, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 12px;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    cursor: pointer;
   }
+  .setting-bar.active {
+    border-color: rgba(56, 189, 248, 0.55);
+    background: rgba(56, 189, 248, 0.12);
+  }
+  .setting-label-wrap { display: flex; flex-direction: column; gap: 2px; }
+  .setting-title { font-size: 12px; font-weight: 800; color: #f8fafc; }
+  .setting-sub { font-size: 10px; color: #94a3b8; }
+  .setting-bar.active .setting-sub { color: #7dd3fc; }
+
+  .toggle-pill {
+    position: relative;
+    width: 44px; height: 24px;
+    border-radius: 99px;
+    background: #334155;
+    border: 1px solid #475569;
+    flex-shrink: 0;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .toggle-pill::after {
+    content: "";
+    position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .toggle-pill.on {
+    background: #0284c7;
+    border-color: #38bdf8;
+  }
+  .toggle-pill.on::after {
+    transform: translateX(20px);
+    background: #ffffff;
+  }
+
+  .deck-title {
+    font-size: 12px; font-weight: 800; letter-spacing: 0.04em; color: #38bdf8;
+    margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  }
+  .deck-title-right {
+    display: flex; align-items: center; gap: 6px;
+  }
+  .reorder-toggle-btn {
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+    border-radius: 8px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .reorder-toggle-btn:active { transform: scale(0.95); }
+  .reorder-toggle-btn.active {
+    background: #38bdf8;
+    color: #082f49;
+    border-color: #38bdf8;
+  }
+
   .search-form { display: flex; gap: 6px; margin-bottom: 8px; }
   .search-input {
     flex: 1; min-width: 0; background: #0f172a; border: 1px solid #334155;
@@ -432,30 +559,135 @@
     background: #ef4444; color: #fff; font-weight: 800; padding: 8px; border-radius: 8px; font-size: 12px;
   }
 
-  /* Saved Playlist */
-  .playlist-box { display: flex; flex-direction: column; gap: 5px; max-height: 240px; overflow-y: auto; }
+  /* Reorder Mode Toolbar */
+  .reorder-toolbar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 10px;
+    padding: 7px 9px;
+    margin-bottom: 8px;
+  }
+  .reorder-toolbar.open { display: flex; }
+  .reorder-toolbar-actions { display: flex; gap: 5px; }
+  .rt-btn {
+    background: #1e293b;
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    border-radius: 7px;
+    padding: 5px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .rt-btn:active { transform: scale(0.94); }
+  .rt-btn.done {
+    background: #10b981;
+    border-color: #10b981;
+    color: #052e16;
+  }
+
+  /* Saved Playlist + Reorder Controls */
+  .pl-hint {
+    font-size: 10px; color: #64748b; margin-bottom: 6px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .playlist-box {
+    display: flex; flex-direction: column; gap: 6px;
+    max-height: 290px; overflow-y: auto; padding-right: 2px;
+    border-radius: 10px;
+  }
+  .playlist-box.reorder-mode {
+    padding: 6px;
+    background: rgba(2, 6, 23, 0.45);
+    border: 1.5px dashed rgba(56, 189, 248, 0.45);
+  }
   .pl-empty {
     text-align: center; padding: 22px 10px; color: #64748b;
     font-size: 12px; line-height: 1.6;
     border: 1px dashed #334155; border-radius: 10px;
   }
   .pl-row {
-    display: flex; align-items: center; gap: 8px;
-    padding: 8px 10px; border-radius: 10px;
+    position: relative;
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 8px; border-radius: 10px;
     background: rgba(30, 41, 59, 0.55); border: 1px solid transparent; cursor: pointer;
+    transition: background 0.12s, opacity 0.12s, border-color 0.12s;
   }
   .pl-row.active { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.45); }
-  .pl-idx { font-family: monospace; font-size: 11px; color: #64748b; width: 18px; }
+  .playlist-box.reorder-mode .pl-row {
+    cursor: grab;
+    touch-action: none;
+    background: rgba(30, 41, 59, 0.85);
+    border-color: rgba(148, 163, 184, 0.22);
+  }
+  .playlist-box.reorder-mode .pl-row.active {
+    border-color: rgba(56, 189, 248, 0.55);
+  }
+  .pl-row.dragging {
+    opacity: 0.5;
+    background: rgba(56, 189, 248, 0.28) !important;
+    border-color: #38bdf8 !important;
+  }
+  .pl-row.drop-above { box-shadow: inset 0 3px 0 #38bdf8; }
+  .pl-row.drop-below { box-shadow: inset 0 -3px 0 #38bdf8; }
+
+  .pl-drag-handle {
+    touch-action: none;
+    cursor: grab;
+    color: #94a3b8;
+    font-size: 15px;
+    line-height: 1;
+    width: 26px;
+    height: 30px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.45);
+  }
+  .pl-drag-handle:active { cursor: grabbing; color: #38bdf8; background: rgba(56, 189, 248, 0.22); }
+
+  .pl-idx { font-family: monospace; font-size: 11px; color: #64748b; width: 16px; text-align: center; flex-shrink: 0; }
   .pl-row.active .pl-idx { color: #38bdf8; font-weight: 900; }
   .pl-tag {
-    font-size: 9px; font-weight: 900; padding: 1px 5px; border-radius: 4px; flex-shrink: 0;
+    font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 4px; flex-shrink: 0;
   }
   .pl-tag.yt { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
   .pl-tag.loc { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; }
   .pl-meta { flex: 1; min-width: 0; }
   .pl-title { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pl-artist { font-size: 10px; color: #94a3b8; }
-  .pl-del { background: none; border: none; color: #64748b; font-size: 14px; padding: 4px 6px; cursor: pointer; }
+  .pl-artist { font-size: 10px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .pl-ctrl-group {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+    touch-action: manipulation;
+  }
+  .pl-move-btn {
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid #475569;
+    color: #e2e8f0;
+    width: 28px; height: 28px;
+    border-radius: 7px;
+    font-size: 11px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+  }
+  .pl-move-btn:active { background: #38bdf8; color: #090d16; border-color: #38bdf8; }
+  .pl-move-btn:disabled { opacity: 0.25; cursor: default; }
+  .pl-move-btn.top-btn {
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #7dd3fc;
+  }
+  .pl-del {
+    background: none; border: none; color: #64748b;
+    width: 26px; height: 28px; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; border-radius: 7px;
+  }
+  .pl-del:active { color: #f87171; background: rgba(248, 113, 113, 0.14); }
 
   /* Modals */
   .modal-backdrop {
@@ -680,6 +912,7 @@
             </div>
           </div>
 
+          <!-- Standard LCD View -->
           <div class="lcd-main" id="lcd-main-view">
             <div>
               <div class="track-meta-row">
@@ -694,6 +927,23 @@
             <div class="eq-bars" id="eq-bars"></div>
           </div>
 
+          <!-- Thumbnail-Only LCD View (Video OFF) -->
+          <div class="lcd-thumb-view" id="lcd-thumb-view">
+            <div class="thumb-frame">
+              <img class="thumb-img" id="lcd-thumb-img" src="" alt="" style="display:none;">
+              <div class="thumb-placeholder" id="lcd-thumb-placeholder">
+                <div class="thumb-disc" id="lcd-thumb-disc">MP3</div>
+                <div style="font-size:10px;opacity:0.85;" id="lcd-thumb-ph-text">NO TRACKS</div>
+              </div>
+              <span class="thumb-badge">VIDEO OFF</span>
+              <div class="thumb-caption">
+                <div class="thumb-cap-title" id="lcd-thumb-title">NO TRACKS</div>
+                <div class="thumb-cap-sub" id="lcd-thumb-artist">-</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Playlist LCD View -->
           <div class="lcd-list" id="lcd-list-view"></div>
 
           <div class="lcd-bottom">
@@ -717,7 +967,7 @@
         </button>
         <button type="button" class="hw-btn" id="btn-disp">
           <span class="hw-btn-main">DISP</span>
-          <span class="hw-btn-sub">LCD / VIDEO</span>
+          <span class="hw-btn-sub" id="disp-sub-label">LCD / VIDEO</span>
         </button>
         <button type="button" class="hw-btn" id="btn-mode">
           <span class="hw-btn-main">MODE</span>
@@ -745,9 +995,21 @@
 
   <!-- Search & Local File Deck -->
   <div class="deck-panel">
+    <!-- Video OFF / Thumbnail-Only Setting -->
+    <div class="setting-bar" id="setting-video-off" role="switch" aria-checked="false">
+      <div class="setting-label-wrap">
+        <span class="setting-title">🖼 ビデオOFF（サムネのみ表示）</span>
+        <span class="setting-sub" id="video-off-state-text">OFF：DISPボタンで映像表示を許可</span>
+      </div>
+      <div class="toggle-pill" id="toggle-video-off"></div>
+    </div>
+
     <div class="deck-title">
-      <span>🎵 プレイリスト追加（YouTube / ローカル曲）</span>
-      <span id="pl-count" style="color:#94a3b8;font-size:11px;">0曲</span>
+      <span>🎵 プレイリスト</span>
+      <div class="deck-title-right">
+        <span id="pl-count" style="color:#94a3b8;font-size:11px;">0曲</span>
+        <button type="button" class="reorder-toggle-btn" id="btn-reorder-mode">↕ 並び替え</button>
+      </div>
     </div>
 
     <form class="search-form" id="search-form">
@@ -764,6 +1026,21 @@
     </div>
 
     <div class="search-results" id="search-results"></div>
+
+    <!-- Reorder Mode Toolbar -->
+    <div class="reorder-toolbar" id="reorder-toolbar">
+      <span style="font-size:10px;font-weight:800;color:#7dd3fc;">曲のどこでも上下ドラッグOK</span>
+      <div class="reorder-toolbar-actions">
+        <button type="button" class="rt-btn" id="btn-pl-shuffle">🔀 ランダム</button>
+        <button type="button" class="rt-btn" id="btn-pl-reverse">⇅ 逆順</button>
+        <button type="button" class="rt-btn done" id="btn-reorder-done">✓ 完了</button>
+      </div>
+    </div>
+
+    <div class="pl-hint" id="pl-hint" style="display:none;">
+      <span>↕ ⋮⋮ ドラッグ または ▲▼ で順番変更</span>
+      <span>タップで再生</span>
+    </div>
     <div class="playlist-box" id="playlist-box"></div>
   </div>
 
@@ -971,7 +1248,7 @@
     { id: 'skin_16', title: 'ハードウェアマニア', desc: 'スキンを16種類集める', reward: 600, check: s => s.owned.length >= 16 },
     { id: 'skin_32', title: 'コンプリートマスター', desc: '全32種類のスキンを制覇', reward: 3000, check: s => s.owned.length >= 32 },
     { id: 'gacha_10', title: 'ガチャチャレンジャー', desc: 'ガチャを累計10回引く', reward: 300, check: s => s.pulls >= 10 },
-    { id: 'video_disp', title: 'ミニシアター', desc: 'DISPボタンで液晶映像を表示する', reward: 100, check: s => s.dispUsed }
+    { id: 'video_disp', title: 'ミニシアター', desc: 'DISPボタンで画面表示を切り替える', reward: 100, check: s => s.dispUsed }
   ];
 
   const OLD_DEFAULT_IDS = new Set(['K4DyBUG242c', 'AOeY-nDp7hI', 'bM7SZ5SBzyY', '3nQNiWdeH2Q', 'yJg-Y5byMMw']);
@@ -1008,6 +1285,10 @@
     dspMode: Store.get('syt_dsp_mode', 'flat'),
     tuneRank: Store.get('syt_tune_rank', 1),
 
+    videoOff: Store.get('syt_video_off', false),
+    thumbView: Store.get('syt_thumb_view', true),
+
+    reorderMode: false,
     hold: false,
     menuOpen: false,
     menuCursor: 0,
@@ -1044,6 +1325,8 @@
     Store.set('syt_dsp_owned', state.ownedDsp);
     Store.set('syt_dsp_mode', state.dspMode);
     Store.set('syt_tune_rank', state.tuneRank);
+    Store.set('syt_video_off', state.videoOff);
+    Store.set('syt_thumb_view', state.thumbView);
   }
 
   let toastTimer = null;
@@ -1278,6 +1561,95 @@
     document.getElementById('skin-serial').textContent = `RANK ${state.tuneRank} • ${getRankTitle(state.tuneRank)}`;
   }
 
+  // Unified LCD Screen & Video-OFF Mode Controller
+  function updateLcdViewMode() {
+    const main = document.getElementById('lcd-main-view');
+    const thumb = document.getElementById('lcd-thumb-view');
+    const list = document.getElementById('lcd-list-view');
+    const ytStage = document.getElementById('yt-stage');
+    const dispSub = document.getElementById('disp-sub-label');
+    const settingBar = document.getElementById('setting-video-off');
+    const togglePill = document.getElementById('toggle-video-off');
+    const stateText = document.getElementById('video-off-state-text');
+
+    if (state.videoOff) {
+      state.videoVisible = false;
+      ytStage.classList.remove('video-visible');
+      ytStage.classList.add('video-off-hidden');
+      dispSub.textContent = 'THUMB / LCD';
+      settingBar.classList.add('active');
+      settingBar.setAttribute('aria-checked', 'true');
+      togglePill.classList.add('on');
+      stateText.textContent = 'ON：映像オフ・サムネイルのみ表示';
+    } else {
+      ytStage.classList.remove('video-off-hidden');
+      ytStage.classList.toggle('video-visible', state.videoVisible && state.activeSource !== 'local');
+      dispSub.textContent = 'LCD / VIDEO';
+      settingBar.classList.remove('active');
+      settingBar.setAttribute('aria-checked', 'false');
+      togglePill.classList.remove('on');
+      stateText.textContent = 'OFF：DISPボタンで映像表示を許可';
+    }
+
+    if (state.menuOpen) {
+      main.classList.add('hidden');
+      thumb.classList.remove('active');
+      list.classList.add('active');
+    } else if (state.videoOff && state.thumbView) {
+      main.classList.add('hidden');
+      list.classList.remove('active');
+      thumb.classList.add('active');
+    } else {
+      list.classList.remove('active');
+      thumb.classList.remove('active');
+      main.classList.remove('hidden');
+    }
+  }
+
+  function renderThumbnailView(track) {
+    const img = document.getElementById('lcd-thumb-img');
+    const ph = document.getElementById('lcd-thumb-placeholder');
+    const disc = document.getElementById('lcd-thumb-disc');
+    const phText = document.getElementById('lcd-thumb-ph-text');
+    const capTitle = document.getElementById('lcd-thumb-title');
+    const capArtist = document.getElementById('lcd-thumb-artist');
+
+    disc.classList.toggle('spin', state.isPlaying);
+
+    if (!track) {
+      img.style.display = 'none';
+      ph.style.display = 'flex';
+      disc.textContent = 'MP3';
+      phText.textContent = '曲を追加してください';
+      capTitle.textContent = 'NO TRACKS';
+      capArtist.textContent = '-';
+      return;
+    }
+
+    capTitle.textContent = track.title;
+    capArtist.textContent = track.artist || (track.type === 'local' ? 'Local Audio' : 'YouTube');
+
+    if (track.type !== 'local' && track.videoId) {
+      const targetSrc = `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`;
+      if (img.dataset.vid !== track.videoId) {
+        img.dataset.vid = track.videoId;
+        img.onerror = () => {
+          img.onerror = null;
+          img.src = `https://i.ytimg.com/vi/${track.videoId}/mqdefault.jpg`;
+        };
+        img.src = targetSrc;
+      }
+      img.style.display = 'block';
+      ph.style.display = 'none';
+    } else {
+      img.style.display = 'none';
+      img.dataset.vid = '';
+      ph.style.display = 'flex';
+      disc.textContent = track.format || 'AUDIO';
+      phText.textContent = 'LOCAL AUDIO TRACK';
+    }
+  }
+
   function renderLCD() {
     const hasTracks = state.playlist.length > 0;
     const track = hasTracks ? state.playlist[state.idx] : null;
@@ -1288,7 +1660,7 @@
       ? 'EMPTY'
       : track.type === 'local'
         ? (track.format || 'LOCAL')
-        : 'YT-AUDIO';
+        : state.videoOff ? 'THUMB-ONLY' : 'YT-AUDIO';
     document.getElementById('lcd-vol').textContent = state.vol;
 
     document.getElementById('lcd-shf').className = state.shuffle ? 'flag-on' : 'flag-dim';
@@ -1312,6 +1684,9 @@
       : '下の検索 または 端末ファイルから曲を追加';
     document.getElementById('lcd-state').textContent = state.isPlaying ? '▶ PLAY' : '■ STOP';
     document.getElementById('btn-play').textContent = state.isPlaying ? '❚❚' : '▶';
+
+    renderThumbnailView(track);
+
     if (!hasTracks) {
       document.getElementById('lcd-cur').textContent = '00:00';
       document.getElementById('lcd-dur').textContent = '00:00';
@@ -1320,36 +1695,228 @@
     }
   }
 
+  // Video-OFF Toggle Handler
+  document.getElementById('setting-video-off').addEventListener('click', () => {
+    playClick(1150);
+    state.videoOff = !state.videoOff;
+    if (state.videoOff) {
+      state.thumbView = true;
+      state.videoVisible = false;
+      state.menuOpen = false;
+      try { if (ytReady && ytPlayer && ytPlayer.setPlaybackQuality) ytPlayer.setPlaybackQuality('small'); } catch (e) {}
+      showToast('🖼 ビデオOFF（サムネのみ表示）ON');
+    } else {
+      state.thumbView = false;
+      showToast('📺 ビデオ表示を許可しました');
+    }
+    saveState();
+    renderLCD();
+    updateLcdViewMode();
+  });
+
+  // =========================================================
+  // Playlist Reordering (Drag, Up/Down, Move to Top, Random, Reverse)
+  // =========================================================
+  function syncActiveTrackAfterReorder(activeTrack, cursorTrack) {
+    if (activeTrack) {
+      const ni = state.playlist.indexOf(activeTrack);
+      if (ni !== -1) state.idx = ni;
+    }
+    if (cursorTrack) {
+      const nc = state.playlist.indexOf(cursorTrack);
+      if (nc !== -1) state.menuCursor = nc;
+    }
+    saveState();
+    renderPlaylistUI();
+    renderLCD();
+  }
+
+  function reorderPlaylist(fromIdx, insertIdx) {
+    if (fromIdx === insertIdx || fromIdx < 0 || fromIdx >= state.playlist.length) return;
+    let targetIdx = insertIdx;
+    if (fromIdx < targetIdx) targetIdx--;
+    if (fromIdx === targetIdx) return;
+
+    const activeTrack = state.playlist[state.idx];
+    const cursorTrack = state.playlist[state.menuCursor];
+
+    const [moved] = state.playlist.splice(fromIdx, 1);
+    state.playlist.splice(targetIdx, 0, moved);
+
+    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    playClick(1080, 0.02);
+  }
+
+  function swapTracks(i, j) {
+    if (i < 0 || j < 0 || i >= state.playlist.length || j >= state.playlist.length || i === j) return;
+    const activeTrack = state.playlist[state.idx];
+    const cursorTrack = state.playlist[state.menuCursor];
+
+    [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
+
+    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    playClick(1080, 0.02);
+  }
+
+  function setReorderMode(enabled) {
+    if (enabled && state.playlist.length < 2) {
+      showToast('2曲以上あると順番を入れ替えられます');
+      return;
+    }
+    state.reorderMode = enabled;
+    const btn = document.getElementById('btn-reorder-mode');
+    const tb = document.getElementById('reorder-toolbar');
+    const box = document.getElementById('playlist-box');
+    btn.classList.toggle('active', enabled);
+    btn.textContent = enabled ? '✓ 完了' : '↕ 並び替え';
+    tb.classList.toggle('open', enabled);
+    box.classList.toggle('reorder-mode', enabled);
+    renderPlaylistUI();
+    playClick(enabled ? 1200 : 950);
+  }
+
+  document.getElementById('btn-reorder-mode').addEventListener('click', () => {
+    setReorderMode(!state.reorderMode);
+  });
+  document.getElementById('btn-reorder-done').addEventListener('click', () => {
+    setReorderMode(false);
+    showToast('✓ プレイリストの順番を保存しました');
+  });
+  document.getElementById('btn-pl-shuffle').addEventListener('click', () => {
+    if (state.playlist.length < 2) return;
+    const activeTrack = state.playlist[state.idx];
+    const cursorTrack = state.playlist[state.menuCursor];
+    for (let i = state.playlist.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
+    }
+    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    playClick(1300, 0.03);
+    showToast('🔀 リストの順番をランダムに入れ替えました');
+  });
+  document.getElementById('btn-pl-reverse').addEventListener('click', () => {
+    if (state.playlist.length < 2) return;
+    const activeTrack = state.playlist[state.idx];
+    const cursorTrack = state.playlist[state.menuCursor];
+    state.playlist.reverse();
+    syncActiveTrackAfterReorder(activeTrack, cursorTrack);
+    playClick(1150, 0.03);
+    showToast('⇅ リストを逆順に入れ替えました');
+  });
+
+  function startRowDrag(e, row, fromIdx, box) {
+    if (state.playlist.length < 2) return;
+    e.preventDefault();
+    e.stopPropagation();
+    row.classList.add('dragging');
+    playClick(1250, 0.015);
+
+    let targetInsertIdx = fromIdx;
+    const clearIndicators = () => {
+      box.querySelectorAll('.pl-row').forEach(r => r.classList.remove('drop-above', 'drop-below'));
+    };
+
+    const onMove = (ev) => {
+      ev.preventDefault();
+      const boxRect = box.getBoundingClientRect();
+      if (ev.clientY < boxRect.top + 32) box.scrollTop -= 10;
+      else if (ev.clientY > boxRect.bottom - 32) box.scrollTop += 10;
+
+      clearIndicators();
+      const rows = Array.from(box.querySelectorAll('.pl-row'));
+      targetInsertIdx = rows.length;
+      for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+        const rect = rows[rIdx].getBoundingClientRect();
+        const mid = rect.top + rect.height / 2;
+        if (ev.clientY < mid) {
+          targetInsertIdx = rIdx;
+          if (rIdx !== fromIdx) rows[rIdx].classList.add('drop-above');
+          return;
+        }
+      }
+      if (rows.length && rows.length - 1 !== fromIdx) {
+        rows[rows.length - 1].classList.add('drop-below');
+      }
+    };
+
+    const onEnd = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onEnd);
+      window.removeEventListener('pointercancel', onEnd);
+      row.classList.remove('dragging');
+      clearIndicators();
+      reorderPlaylist(fromIdx, targetInsertIdx);
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: false });
+    window.addEventListener('pointerup', onEnd);
+    window.addEventListener('pointercancel', onEnd);
+  }
+
   function renderPlaylistUI() {
     const box = document.getElementById('playlist-box');
     const lcdList = document.getElementById('lcd-list-view');
+    const hint = document.getElementById('pl-hint');
     document.getElementById('pl-count').textContent = `${state.playlist.length}曲`;
     box.innerHTML = '';
     lcdList.innerHTML = '';
 
+    if (state.playlist.length < 2 && state.reorderMode) {
+      state.reorderMode = false;
+      document.getElementById('btn-reorder-mode').classList.remove('active');
+      document.getElementById('btn-reorder-mode').textContent = '↕ 並び替え';
+      document.getElementById('reorder-toolbar').classList.remove('open');
+      box.classList.remove('reorder-mode');
+    }
+
     if (!state.playlist.length) {
+      hint.style.display = 'none';
       box.innerHTML = `<div class="pl-empty">プレイリストは空です<br>上のYouTube検索 または「端末の曲を追加」から曲を入れてください</div>`;
       lcdList.innerHTML = `<div class="lcd-list-item">NO TRACKS IN LIST</div>`;
       return;
     }
 
+    hint.style.display = (!state.reorderMode && state.playlist.length > 1) ? 'flex' : 'none';
+
     state.playlist.forEach((tr, i) => {
       const isLoc = tr.type === 'local';
       const row = document.createElement('div');
       row.className = 'pl-row' + (i === state.idx ? ' active' : '');
+      row.dataset.index = i;
       row.innerHTML = `
+        <span class="pl-drag-handle" title="ドラッグで並び替え">⋮⋮</span>
         <span class="pl-idx">${i === state.idx ? '▶' : String(i + 1).padStart(2, '0')}</span>
         <span class="pl-tag ${isLoc ? 'loc' : 'yt'}">${isLoc ? (tr.format || 'FILE') : 'YT'}</span>
         <div class="pl-meta">
           <div class="pl-title">${escapeHtml(tr.title)}</div>
           <div class="pl-artist">${escapeHtml(tr.artist || (isLoc ? 'Local Audio' : 'YouTube'))}</div>
         </div>
-        <button type="button" class="pl-del" data-del="${i}" title="削除">✕</button>
+        <div class="pl-ctrl-group">
+          <button type="button" class="pl-move-btn" data-up="${i}" title="1つ上へ" ${i === 0 ? 'disabled' : ''}>▲</button>
+          <button type="button" class="pl-move-btn" data-down="${i}" title="1つ下へ" ${i === state.playlist.length - 1 ? 'disabled' : ''}>▼</button>
+          ${state.reorderMode
+            ? `<button type="button" class="pl-move-btn top-btn" data-top="${i}" title="一番上へ移動" ${i === 0 ? 'disabled' : ''}>⤒</button>`
+            : `<button type="button" class="pl-del" data-del="${i}" title="削除">✕</button>`
+          }
+        </div>
       `;
+
       row.addEventListener('click', (e) => {
-        if (e.target.closest('.pl-del')) return;
+        if (state.reorderMode) return;
+        if (e.target.closest('.pl-ctrl-group') || e.target.closest('.pl-drag-handle')) return;
         playTrackAt(i, true);
       });
+
+      // Drag from handle in normal mode, or anywhere on the row in reorder mode
+      const handle = row.querySelector('.pl-drag-handle');
+      handle.addEventListener('pointerdown', (e) => startRowDrag(e, row, i, box));
+      if (state.reorderMode) {
+        row.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('.pl-ctrl-group') || e.target.closest('.pl-drag-handle')) return;
+          startRowDrag(e, row, i, box);
+        });
+      }
+
       box.appendChild(row);
 
       const item = document.createElement('div');
@@ -1358,10 +1925,35 @@
       item.addEventListener('click', () => {
         state.menuCursor = i;
         state.menuOpen = false;
-        toggleMenuUI();
+        updateLcdViewMode();
         playTrackAt(i, true);
       });
       lcdList.appendChild(item);
+    });
+
+    box.querySelectorAll('[data-up]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.up);
+        swapTracks(idx, idx - 1);
+      });
+    });
+
+    box.querySelectorAll('[data-down]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.down);
+        swapTracks(idx, idx + 1);
+      });
+    });
+
+    box.querySelectorAll('[data-top]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = Number(btn.dataset.top);
+        reorderPlaylist(idx, 0);
+        showToast('⤒ 一番上へ移動しました');
+      });
     });
 
     box.querySelectorAll('.pl-del').forEach(btn => {
@@ -1373,6 +1965,7 @@
           deleteLocalBlob(removed.localId);
         }
         if (delIdx === state.idx) stopAllPlayback();
+        else if (delIdx < state.idx) state.idx--;
         if (state.idx >= state.playlist.length) state.idx = Math.max(0, state.playlist.length - 1);
         saveState();
         renderPlaylistUI();
@@ -1617,7 +2210,10 @@
           if (state.activeSource !== 'yt') return;
           if (e.data === YT.PlayerState.PLAYING) {
             state.isPlaying = true;
-            document.getElementById('lcd-status-mid').textContent = 'NOW PLAYING';
+            if (state.videoOff) {
+              try { ytPlayer.setPlaybackQuality('small'); } catch (err) {}
+            }
+            document.getElementById('lcd-status-mid').textContent = state.videoOff ? 'AUDIO ONLY' : 'NOW PLAYING';
             renderLCD();
           } else if (e.data === YT.PlayerState.PAUSED) {
             state.isPlaying = false;
@@ -1637,6 +2233,7 @@
             const nextId = tr.altIds.shift();
             tr.videoId = nextId;
             saveState();
+            renderLCD();
             document.getElementById('lcd-status-mid').textContent = 'ALT SOURCE...';
             showToast('埋め込み制限のため別音源へ切替中...');
             ytPlayer.loadVideoById(nextId);
@@ -1675,7 +2272,7 @@
       state.activeSource = 'local';
       if (state.videoVisible) {
         state.videoVisible = false;
-        document.getElementById('yt-stage').classList.remove('video-visible');
+        updateLcdViewMode();
       }
       const blob = await loadLocalBlob(tr.localId);
       if (!blob) {
@@ -1703,6 +2300,7 @@
 
     try { localAudio.pause(); } catch (e) {}
     state.activeSource = 'yt';
+    updateLcdViewMode();
 
     if (!tr.videoId) {
       document.getElementById('lcd-status-mid').textContent = 'RESOLVING ID...';
@@ -1711,6 +2309,7 @@
         tr.videoId = found[0].videoId;
         tr.altIds = found.slice(1, 5).map(x => x.videoId);
         saveState();
+        renderLCD();
       } else {
         document.getElementById('lcd-status-mid').textContent = 'NO VIDEO ID';
         showToast('動画IDを取得できませんでした');
@@ -1727,7 +2326,7 @@
     ytPlayer.setVolume(state.vol);
     if (autoplay) {
       document.getElementById('lcd-status-mid').textContent = 'LOADING...';
-      ytPlayer.loadVideoById(tr.videoId);
+      ytPlayer.loadVideoById({ videoId: tr.videoId, suggestedQuality: state.videoOff ? 'small' : 'default' });
       ytPlayer.playVideo();
       state.plays++;
       checkAchievements();
@@ -1917,7 +2516,6 @@
         return;
       }
 
-      // Show choice card so URL submission doesn't accidentally interrupt current playback
       resBox.classList.add('open');
       resBox.innerHTML = `<div class="res-header"><span>🔍 動画情報を取得中...</span></div>`;
       let title = `YouTube (${directId})`, artist = 'YouTube';
@@ -1986,36 +2584,36 @@
     return false;
   }
 
-  function toggleMenuUI() {
-    const main = document.getElementById('lcd-main-view');
-    const list = document.getElementById('lcd-list-view');
-    if (state.menuOpen) {
-      state.menuCursor = state.idx;
-      main.classList.add('hidden');
-      list.classList.add('active');
-      renderPlaylistUI();
-    } else {
-      list.classList.remove('active');
-      main.classList.remove('hidden');
-    }
-  }
-
   document.getElementById('btn-menu').addEventListener('click', () => {
     if (guardHold()) return;
     playClick(1050);
     state.menuOpen = !state.menuOpen;
-    toggleMenuUI();
+    if (state.menuOpen) state.menuCursor = state.idx;
+    updateLcdViewMode();
+    if (state.menuOpen) renderPlaylistUI();
   });
 
   document.getElementById('btn-disp').addEventListener('click', () => {
     if (guardHold()) return;
     playClick(1100);
+    state.menuOpen = false;
+
+    if (state.videoOff) {
+      state.thumbView = !state.thumbView;
+      state.dispUsed = true;
+      checkAchievements();
+      saveState();
+      updateLcdViewMode();
+      showToast(state.thumbView ? '🖼 サムネイル表示モード' : '📟 EQ / LCD表示モード');
+      return;
+    }
+
     if (state.activeSource === 'local') {
       showToast('📁 ローカル楽曲再生中はLCD専用モードです');
       return;
     }
     state.videoVisible = !state.videoVisible;
-    document.getElementById('yt-stage').classList.toggle('video-visible', state.videoVisible);
+    updateLcdViewMode();
     if (state.videoVisible) {
       state.dispUsed = true;
       checkAchievements();
@@ -2066,7 +2664,7 @@
     playClick(1150);
     if (state.menuOpen) {
       state.menuOpen = false;
-      toggleMenuUI();
+      updateLcdViewMode();
       if (state.playlist.length) playTrackAt(state.menuCursor, true);
     } else {
       togglePlayPause();
@@ -2367,6 +2965,7 @@
   renderHUD();
   renderLCD();
   renderPlaylistUI();
+  updateLcdViewMode();
 })();
 </script>
 </body>
