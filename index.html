@@ -198,7 +198,7 @@
     pointer-events: none; z-index: 20;
   }
   .lcd-top {
-    position: relative; z-index: 7;
+    position: relative; z-index: 7; flex-shrink: 0;
     display: flex; align-items: center; justify-content: space-between;
     font-size: 9.5px; font-weight: 700;
     border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 4px;
@@ -254,7 +254,7 @@
   .lcd-main {
     position: relative; z-index: 5; flex: 1;
     display: flex; flex-direction: column; justify-content: space-between;
-    padding-top: 5px; min-width: 0;
+    padding-top: 5px; min-width: 0; min-height: 0;
   }
   .track-meta-row { display: flex; align-items: center; justify-content: space-between; font-size: 10px; }
   .codec-pill {
@@ -343,20 +343,68 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
+  /* Paginated LCD Playlist View (5 Tracks Per Page) */
   .lcd-list {
     position: relative; z-index: 6; flex: 1; display: none;
-    flex-direction: column; gap: 2px; overflow-y: auto; padding: 4px 0;
+    flex-direction: column; justify-content: space-between;
+    overflow: hidden; padding: 3px 0 2px; min-height: 0;
   }
   .lcd-list.active { display: flex; }
   .lcd-main.hidden { display: none; }
-  .lcd-list-item {
-    font-size: 11px; padding: 3px 5px; border-radius: 3px;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    cursor: pointer; color: var(--lcd-fg);
+  .lcd-list-items {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
   }
-  .lcd-list-item.selected { background: var(--lcd-fg); color: #090d16; font-weight: 800; }
+  .lcd-list-item {
+    flex-shrink: 0;
+    height: 19px;
+    line-height: 19px;
+    font-size: 10.5px;
+    padding: 0 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    color: var(--lcd-fg);
+  }
+  .lcd-list-item.selected {
+    background: var(--lcd-fg);
+    color: #090d16;
+    font-weight: 800;
+  }
+  .lcd-list-pager {
+    flex-shrink: 0;
+    height: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    padding-top: 2px;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--lcd-fg);
+  }
+  .lcd-page-btn {
+    appearance: none; -webkit-appearance: none;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: var(--lcd-fg);
+    border-radius: 3px;
+    padding: 0 6px;
+    height: 14px;
+    line-height: 12px;
+    font-size: 8.5px;
+    font-weight: 900;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .lcd-page-btn:active { background: var(--lcd-fg); color: #090d16; }
+  .lcd-page-btn:disabled { opacity: 0.25; cursor: default; }
 
-  .lcd-bottom { position: relative; z-index: 7; }
+  .lcd-bottom { position: relative; z-index: 7; flex-shrink: 0; }
   .seek-bar {
     width: 100%; height: 6px; background: rgba(255,255,255,0.14);
     border-radius: 3px; overflow: hidden; cursor: pointer; margin-bottom: 4px;
@@ -990,7 +1038,7 @@
             </div>
           </div>
 
-          <!-- Playlist LCD View -->
+          <!-- Paginated Playlist LCD View (5 per page) -->
           <div class="lcd-list" id="lcd-list-view"></div>
 
           <div class="lcd-bottom">
@@ -1166,6 +1214,8 @@
 
 <script>
 (() => {
+  const LCD_PAGE_SIZE = 5;
+
   const memStore = {};
   const Store = {
     get(k, def) {
@@ -1978,13 +2028,94 @@
     window.addEventListener('pointercancel', onEnd);
   }
 
+  // Render LCD Paginated Playlist (5 Tracks Per Page)
+  function renderLcdListView() {
+    const lcdList = document.getElementById('lcd-list-view');
+    lcdList.innerHTML = '';
+
+    if (!state.playlist.length) {
+      lcdList.innerHTML = `<div class="lcd-list-items"><div class="lcd-list-item">NO TRACKS IN LIST</div></div>`;
+      return;
+    }
+
+    if (state.menuCursor < 0) state.menuCursor = 0;
+    if (state.menuCursor >= state.playlist.length) state.menuCursor = state.playlist.length - 1;
+
+    const totalPages = Math.max(1, Math.ceil(state.playlist.length / LCD_PAGE_SIZE));
+    const currentPage = Math.floor(state.menuCursor / LCD_PAGE_SIZE);
+    const startIdx = currentPage * LCD_PAGE_SIZE;
+    const endIdx = Math.min(state.playlist.length, startIdx + LCD_PAGE_SIZE);
+
+    const itemsWrap = document.createElement('div');
+    itemsWrap.className = 'lcd-list-items';
+
+    for (let i = startIdx; i < endIdx; i++) {
+      const tr = state.playlist[i];
+      const isLoc = tr.type === 'local';
+      const item = document.createElement('div');
+      item.className = 'lcd-list-item' + (i === state.menuCursor ? ' selected' : '');
+      const playMark = i === state.idx ? '▶' : '';
+      item.textContent = `${playMark}${String(i + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
+      item.addEventListener('click', () => {
+        if (guardHold()) return;
+        playClick(1100, 0.025, 16);
+        state.menuCursor = i;
+        state.menuOpen = false;
+        updateLcdViewMode();
+        playTrackAt(i, true);
+      });
+      itemsWrap.appendChild(item);
+    }
+
+    const pager = document.createElement('div');
+    pager.className = 'lcd-list-pager';
+
+    const prevPageBtn = document.createElement('button');
+    prevPageBtn.type = 'button';
+    prevPageBtn.className = 'lcd-page-btn';
+    prevPageBtn.textContent = '◀ PREV';
+    prevPageBtn.disabled = totalPages <= 1;
+    prevPageBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (guardHold()) return;
+      playClick(1000, 0.02, 13);
+      const nextPage = (currentPage - 1 + totalPages) % totalPages;
+      state.menuCursor = nextPage * LCD_PAGE_SIZE;
+      renderLcdListView();
+    });
+
+    const pageInfo = document.createElement('span');
+    pageInfo.textContent = `PAGE ${currentPage + 1}/${totalPages} (${startIdx + 1}-${endIdx})`;
+
+    const nextPageBtn = document.createElement('button');
+    nextPageBtn.type = 'button';
+    nextPageBtn.className = 'lcd-page-btn';
+    nextPageBtn.textContent = 'NEXT ▶';
+    nextPageBtn.disabled = totalPages <= 1;
+    nextPageBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (guardHold()) return;
+      playClick(1000, 0.02, 13);
+      const nextPage = (currentPage + 1) % totalPages;
+      state.menuCursor = nextPage * LCD_PAGE_SIZE;
+      renderLcdListView();
+    });
+
+    pager.appendChild(prevPageBtn);
+    pager.appendChild(pageInfo);
+    pager.appendChild(nextPageBtn);
+
+    lcdList.appendChild(itemsWrap);
+    lcdList.appendChild(pager);
+  }
+
   function renderPlaylistUI() {
     const box = document.getElementById('playlist-box');
-    const lcdList = document.getElementById('lcd-list-view');
     const hint = document.getElementById('pl-hint');
     document.getElementById('pl-count').textContent = `${state.playlist.length}曲`;
     box.innerHTML = '';
-    lcdList.innerHTML = '';
+
+    renderLcdListView();
 
     if (state.playlist.length < 2 && state.reorderMode) {
       state.reorderMode = false;
@@ -1997,7 +2128,6 @@
     if (!state.playlist.length) {
       hint.style.display = 'none';
       box.innerHTML = `<div class="pl-empty">プレイリストは空です<br>上のYouTube検索 または「端末の曲を追加」から曲を入れてください</div>`;
-      lcdList.innerHTML = `<div class="lcd-list-item">NO TRACKS IN LIST</div>`;
       return;
     }
 
@@ -2043,18 +2173,6 @@
       }
 
       box.appendChild(row);
-
-      const item = document.createElement('div');
-      item.className = 'lcd-list-item' + (i === state.menuCursor ? ' selected' : '');
-      item.textContent = `${String(i + 1).padStart(2, '0')}. [${isLoc ? 'FILE' : 'YT'}] ${tr.title}`;
-      item.addEventListener('click', () => {
-        playClick(1100, 0.025, 16);
-        state.menuCursor = i;
-        state.menuOpen = false;
-        updateLcdViewMode();
-        playTrackAt(i, true);
-      });
-      lcdList.appendChild(item);
     });
 
     box.querySelectorAll('[data-up]').forEach(btn => {
@@ -2094,6 +2212,7 @@
         if (delIdx === state.idx) stopAllPlayback();
         else if (delIdx < state.idx) state.idx--;
         if (state.idx >= state.playlist.length) state.idx = Math.max(0, state.playlist.length - 1);
+        if (state.menuCursor >= state.playlist.length) state.menuCursor = Math.max(0, state.playlist.length - 1);
         saveState();
         renderPlaylistUI();
         renderLCD();
@@ -2727,7 +2846,7 @@
     state.menuOpen = !state.menuOpen;
     if (state.menuOpen) state.menuCursor = state.idx;
     updateLcdViewMode();
-    if (state.menuOpen) renderPlaylistUI();
+    if (state.menuOpen) renderLcdListView();
   });
 
   document.getElementById('btn-disp').addEventListener('click', () => {
@@ -2778,7 +2897,7 @@
     playClick(1200, 0.022, 13);
     if (state.menuOpen && state.playlist.length) {
       state.menuCursor = (state.menuCursor - 1 + state.playlist.length) % state.playlist.length;
-      renderPlaylistUI();
+      renderLcdListView();
     } else changeVolume(5);
   });
 
@@ -2787,7 +2906,7 @@
     playClick(850, 0.022, 13);
     if (state.menuOpen && state.playlist.length) {
       state.menuCursor = (state.menuCursor + 1) % state.playlist.length;
-      renderPlaylistUI();
+      renderLcdListView();
     } else changeVolume(-5);
   });
 
