@@ -903,6 +903,154 @@
     cursor: pointer; flex-shrink: 0;
   }
   .pl-fav.on { color: #facc15; text-shadow: 0 0 8px rgba(250, 204, 21, 0.55); }
+/* Charm & Sticker Decoration */
+  .mp3-body { overflow: visible; }
+  .body-sticker {
+    position: absolute; top: 14px; right: 14px; z-index: 8;
+    font-size: 22px; transform: rotate(12deg); pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.45));
+    transition: transform 0.2s;
+  }
+  .charm-hang {
+    position: absolute; right: 18px; bottom: -32px; z-index: 9;
+    display: flex; flex-direction: column; align-items: center;
+    pointer-events: none; transform-origin: top center;
+    animation: charmSwing 3.2s ease-in-out infinite;
+  }
+  .charm-string { width: 2px; height: 14px; background: #cbd5e1; opacity: 0.85; }
+  .charm-icon { font-size: 22px; line-height: 1; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.5)); }
+  @keyframes charmSwing { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+
+  /* DIY & Deco Tab */
+  .diy-box {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 11px; margin-bottom: 10px;
+  }
+  .diy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 8px 0; }
+  .diy-field { display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 6px 9px; border-radius: 8px; font-size: 11px; font-weight: 700; }
+  .diy-field input[type="color"] { width: 28px; height: 22px; border: none; background: none; cursor: pointer; }
+  .deco-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+  .deco-btn {
+    background: #0f172a; border: 1.5px solid #334155; color: #f8fafc;
+    border-radius: 9px; padding: 7px 4px; font-size: 16px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .deco-btn span { font-size: 9px; color: #94a3b8; font-weight: 800; }
+  .deco-btn.active { border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); }
+/* Multi-Playlist Bar */
+  .mpl-bar {
+    display: flex; align-items: center; gap: 6px;
+    margin-bottom: 8px; overflow-x: auto; padding-bottom: 2px;
+  }
+  .mpl-tabs { display: flex; gap: 5px; flex: 1; overflow-x: auto; scrollbar-width: none; }
+  .mpl-tabs::-webkit-scrollbar { display: none; }
+  .mpl-chip {
+    flex-shrink: 0; background: #1e293b; border: 1.5px solid #334155;
+    color: #94a3b8; border-radius: 999px; padding: 5px 11px;
+    font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .mpl-chip.active {
+    background: rgba(56, 189, 248, 0.2); border-color: #38bdf8; color: #e0f2fe;
+  }
+  .mpl-act-btn {
+    flex-shrink: 0; background: #0f172a; border: 1.5px solid #334155;
+    color: #cbd5e1; border-radius: 8px; padding: 5px 8px;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .mpl-act-btn:hover { border-color: #38bdf8; color: #fff; }
+
+  /* 5-Band Manual EQ Modal */
+  .eq5-wrap {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+    background: #0f172a; border: 1px solid #334155; border-radius: 12px;
+    padding: 14px 8px 10px; margin-bottom: 10px; text-align: center;
+  }
+  .eq5-col { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .eq5-val { font-size: 10px; font-family: ui-monospace, monospace; color: #38bdf8; font-weight: 800; }
+  .eq5-slider {
+    writing-mode: vertical-lr; direction: rtl;
+    width: 24px; height: 115px; accent-color: #38bdf8; cursor: pointer;
+  }
+  .eq5-freq { font-size: 10px; color: #94a3b8; font-weight: 800; }
+  .eq5-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .eq5-preset-btn {
+    flex: 1; min-width: 68px; background: #1e293b; border: 1px solid #334155;
+    color: #e2e8f0; border-radius: 8px; padding: 6px 4px;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .eq5-preset-btn:hover { border-color: #38bdf8; }	
+/* LCD Built-in Mini Game */
+  .lcd-game-view {
+    display: none; position: absolute; inset: 0; z-index: 6;
+    background: var(--lcd-bg); flex-direction: column;
+    align-items: center; justify-content: center; padding: 6px;
+  }
+  .lcd-game-view.active { display: flex; }
+  .lcd-game-hud {
+    width: 100%; display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; font-weight: 900; color: var(--lcd-fg);
+    font-family: ui-monospace, monospace; margin-bottom: 4px;
+  }
+  #lcd-game-canvas {
+    border: 1.5px solid var(--lcd-fg); background: rgba(0, 0, 0, 0.35);
+    border-radius: 4px; image-rendering: pixelated;
+  }
+  .lcd-game-msg {
+    font-size: 9px; color: var(--lcd-fg); opacity: 0.85;
+    margin-top: 4px; font-family: ui-monospace, monospace;
+  }
+
+  /* Play Report Modal */
+  .rep-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+  .rep-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+    padding: 10px; text-align: center;
+  }
+  .rep-num { font-size: 18px; font-weight: 900; color: #38bdf8; font-family: ui-monospace, monospace; }
+  .rep-lbl { font-size: 10px; color: #94a3b8; font-weight: 700; margin-top: 2px; }
+  .rep-top-list { display: flex; flex-direction: column; gap: 6px; }
+  .rep-top-row {
+    display: flex; align-items: center; gap: 8px; background: #0f172a;
+    border: 1px solid #334155; border-radius: 8px; padding: 7px 9px; font-size: 11px;
+  }
+  .rep-rank { font-weight: 900; color: #fde047; min-width: 22px; font-family: ui-monospace, monospace; }
+  .rep-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: #f8fafc; }
+  .rep-cnt { font-size: 10px; color: #38bdf8; font-weight: 800; flex-shrink: 0; }
+/* HUD Pill Fit Fix */
+  .hud-bar {
+    gap: 3px !important;
+    padding-right: 8px !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+  }
+  .hud-btn {
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    font-size: 11px !important;
+    padding: 0 !important;
+    border-radius: 7px !important;
+    flex-shrink: 0 !important;
+  }
+
+  @media (max-width: 480px) {
+    .hud-bar {
+      gap: 2px !important;
+      padding-left: 8px !important;
+      padding-right: 6px !important;
+    }
+    .hud-btn {
+      width: 20px !important;
+      height: 20px !important;
+      min-width: 20px !important;
+      font-size: 10px !important;
+      border-radius: 6px !important;
+    }
+    .hud-bar .coin-val,
+    .hud-bar .play-val {
+      font-size: 11px !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -929,6 +1077,9 @@
       <button class="hud-btn" id="btn-open-skins" title="スキン・ショップ">🛍</button>
       <button class="hud-btn" id="btn-open-sync" title="他デバイスとデータ共有">☁</button>
       <button class="hud-btn" id="btn-open-ach" title="実績">🏆</button>
+<button class="hud-btn" id="btn-open-eq5" title="5バンドEQ">🎚</button>
+<button class="hud-btn" id="btn-toggle-game" title="LCDミニゲーム">🕹</button>
+      <button class="hud-btn" id="btn-open-report" title="再生統計レポート">📊</button>
 <button class="hud-btn" id="btn-open-help" title="使い方ガイド">❓</button>
     </div>
   </div>
@@ -1026,7 +1177,14 @@
 
           <!-- Paginated Playlist LCD View -->
           <div class="lcd-list" id="lcd-list-view"></div>
-
+<div class="lcd-game-view" id="lcd-game-view">
+            <div class="lcd-game-hud">
+              <span>🐍 SNAKE</span>
+              <span id="game-score-lbl">SCORE 0 / HI 0</span>
+            </div>
+            <canvas id="lcd-game-canvas" width="220" height="120"></canvas>
+            <div class="lcd-game-msg" id="game-msg-lbl">▲▼◀▶ で操作 / 🕹で終了</div>
+          </div>
           <div class="lcd-bottom">
             <div class="seek-bar" id="seek-bar">
               <div class="seek-fill" id="seek-fill"></div>
@@ -1066,7 +1224,8 @@
           <button type="button" class="wheel-center" id="btn-play">▶</button>
         </div>
       </div>
-
+<div class="body-sticker" id="body-sticker"></div>
+      <div class="charm-hang" id="charm-hang" style="display:none;"><div class="charm-string"></div><div class="charm-icon" id="charm-icon"></div></div>
       <div class="chassis-footer">
         <span id="skin-serial">RANK 1 • LISTENER</span>
         <div class="strap-hole"></div>
@@ -1116,6 +1275,12 @@
     </div>
 
     <!-- Playback Source Filter -->
+<div class="mpl-bar">
+      <div class="mpl-tabs" id="mpl-tabs"></div>
+      <button type="button" class="mpl-act-btn" id="btn-mpl-add" title="新規リスト作成">＋</button>
+      <button type="button" class="mpl-act-btn" id="btn-mpl-ren" title="リスト名変更">✎</button>
+      <button type="button" class="mpl-act-btn" id="btn-mpl-del" title="リスト削除">🗑</button>
+    </div>
     <div class="source-filter-bar" id="source-filter-bar">
       <button type="button" class="sf-btn active" data-source="all">すべて <span class="sf-cnt" id="cnt-all">0</span></button>
       <button type="button" class="sf-btn" data-source="local">📁 ローカルのみ <span class="sf-cnt" id="cnt-local">0</span></button>
@@ -1173,6 +1338,7 @@
         <button type="button" class="tab-btn active" data-tab="closet">スキン(<span id="owned-count">4</span>/<span id="total-skin-count">56</span>)</button>
         <button type="button" class="tab-btn" data-tab="gacha">🔮 ガチャ</button>
         <button type="button" class="tab-btn" data-tab="shop">🛍 ショップ</button>
+<button type="button" class="tab-btn" data-tab="deco">✨ デコ/DIY</button>
       </div>
       <div class="modal-body" id="tab-closet">
         <div class="filter-bar" id="filter-bar">
@@ -1222,10 +1388,32 @@
           <button type="button" class="shop-cat-chip" data-scat="fun">🎁お楽しみ</button>
         </div>
         <div id="shop-content"></div>
-      </div>
-    </div>
+      
   </div>
-
+<div class="modal-body" id="tab-deco" style="display:none;">
+        <div class="diy-box">
+          <div class="shop-sec-title" style="margin-top:0;">🎨 オリジナルスキン作成（DIY）</div>
+          <div class="diy-grid">
+            <label class="diy-field">本体色1<input type="color" id="diy-c1" value="#1e293b"></label>
+            <label class="diy-field">本体色2<input type="color" id="diy-c2" value="#0f172a"></label>
+            <label class="diy-field">液晶背景<input type="color" id="diy-lcd" value="#090d16"></label>
+            <label class="diy-field">液晶文字<input type="color" id="diy-fg" value="#38bdf8"></label>
+            <label class="diy-field">ボタン色<input type="color" id="diy-btn" value="#334155"></label>
+            <label class="diy-field">枠線色<input type="color" id="diy-bdr" value="#38bdf8"></label>
+          </div>
+          <button type="button" class="sync-btn full" id="btn-apply-diy">✨ このオリジナルスキンを装着＆保存</button>
+        </div>
+        <div class="diy-box">
+          <div class="shop-sec-title" style="margin-top:0;">🎀 ストラップ・チャーム</div>
+          <div class="deco-grid" id="charm-grid"></div>
+        </div>
+        <div class="diy-box">
+          <div class="shop-sec-title" style="margin-top:0;">🏷 本体ステッカー</div>
+          <div class="deco-grid" id="sticker-grid"></div>
+        </div>
+      </div>
+</div>
+</div>
   <!-- Cross-Device Data Sync Modal -->
   <div class="modal-backdrop" id="sync-modal">
     <div class="modal-card">
@@ -1349,6 +1537,43 @@
       </div>
     </div>
   </div>
+<!-- 5-Band Manual EQ Modal -->
+  <div class="modal-backdrop" id="eq5-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎚 手動5バンドEQ</h2>
+        <button type="button" class="modal-close" data-close="eq5-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="eq5-wrap" id="eq5-sliders"></div>
+        <div class="eq5-presets">
+          <button type="button" class="eq5-preset-btn" data-eqp="flat">フラット</button>
+          <button type="button" class="eq5-preset-btn" data-eqp="bass">重低音</button>
+          <button type="button" class="eq5-preset-btn" data-eqp="vocal">ボーカル</button>
+          <button type="button" class="eq5-preset-btn" data-eqp="rock">ロック</button>
+          <button type="button" class="eq5-preset-btn" data-eqp="night">深夜</button>
+        </div>
+        <div class="guide-note">※ローカル音声ファイル再生中にリアルタイムで音質が変化します（ショップのDSPと併用可能）。設定は自動保存されます。</div>
+      </div>
+    </div>
+  </div>
+<!-- Play Statistics Report Modal -->
+  <div class="modal-backdrop" id="report-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>📊 再生統計レポート</h2>
+        <button type="button" class="modal-close" data-close="report-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="rep-grid" id="rep-summary-grid"></div>
+        <div class="guide-sec">
+          <div class="guide-sec-title">🏆 よく聴いた曲 TOP 5</div>
+          <div class="rep-top-list" id="rep-top-list"></div>
+        </div>
+        <div class="guide-note">※曲ごとの再生回数はこのアップデート以降に再生した分から自動記録されます。</div>
+      </div>
+    </div>
+  </div>	
   <div class="toast" id="toast"></div>
   <audio id="local-audio" preload="metadata"></audio>
 <script>
@@ -1913,7 +2138,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
       localSourceNode.connect(bassFilter);
       bassFilter.connect(midFilter);
       midFilter.connect(trebleFilter);
-      trebleFilter.connect(analyserNode);
+      connectManualEqChain(ctx, trebleFilter, analyserNode);
       analyserNode.connect(ctx.destination);
       applyDspPreset();
     } catch (e) {}
@@ -3470,7 +3695,447 @@ async function tryAutoRecoverFromSavedDir(tr) {
       setTimeout(() => { renderHUD(); showToast('🎁 デイリーログインボーナス +150 COINS!'); }, 900);
     }
   })();
+// =========================================================
+  // DIY Custom Skin + Charms & Stickers
+  // =========================================================
+  const CHARMS = [
+    { id: 'none', icon: '✕', name: 'なし' }, { id: 'cat', icon: '🐱', name: 'ねこ' },
+    { id: 'star', icon: '⭐', name: 'スター' }, { id: 'music', icon: '🎵', name: '音符' },
+    { id: 'ribbon', icon: '🎀', name: 'リボン' }, { id: 'game', icon: '🎮', name: 'ゲーム' },
+    { id: 'gem', icon: '💎', name: 'ダイヤ' }, { id: 'ghost', icon: '👾', name: 'ドット' }
+  ];
+  const STICKERS = [
+    { id: 'none', icon: '✕', name: 'なし' }, { id: 'fire', icon: '🔥', name: 'ファイア' },
+    { id: 'bolt', icon: '⚡', name: 'ボルト' }, { id: 'heart', icon: '💖', name: 'ハート' },
+    { id: 'crown', icon: '👑', name: '王冠' }, { id: 'paw', icon: '🐾', name: '肉球' },
+    { id: 'alien', icon: '👽', name: 'エイリアン' }, { id: 'spark', icon: '✨', name: 'キラ' }
+  ];
 
+  let diyConf = Store.get('syt_diy_skin', { c1: '#1e293b', c2: '#0f172a', lcd: '#090d16', fg: '#38bdf8', btn: '#334155', bdr: '#38bdf8' });
+  let eqCharm = Store.get('syt_charm', 'none');
+  let eqSticker = Store.get('syt_sticker', 'none');
+
+  function upsertDiySkin() {
+    const obj = {
+      id: 'custom_diy', name: 'MY DIY SKIN', rar: 'UR', theme: 'classic',
+      body: `linear-gradient(145deg,${diyConf.c1},${diyConf.c2})`,
+      border: diyConf.bdr, ink: diyConf.fg, lcd: diyConf.lcd, fg: diyConf.fg,
+      wheel: `radial-gradient(circle at 35% 30%,${diyConf.btn},${diyConf.c2})`,
+      btn: diyConf.btn, bfg: diyConf.fg
+    };
+    const idx = SKINS.findIndex(s => s.id === 'custom_diy');
+    if (idx >= 0) SKINS[idx] = obj; else SKINS.push(obj);
+    if (!state.owned.includes('custom_diy')) state.owned.push('custom_diy');
+  }
+  upsertDiySkin();
+
+  function renderDecoOnBody() {
+    const c = CHARMS.find(x => x.id === eqCharm);
+    const s = STICKERS.find(x => x.id === eqSticker);
+    const chEl = document.getElementById('charm-hang');
+    if (c && c.id !== 'none') { chEl.style.display = 'flex'; document.getElementById('charm-icon').textContent = c.icon; }
+    else chEl.style.display = 'none';
+    document.getElementById('body-sticker').textContent = (s && s.id !== 'none') ? s.icon : '';
+  }
+
+  function renderDecoTab() {
+    document.getElementById('diy-c1').value = diyConf.c1;
+    document.getElementById('diy-c2').value = diyConf.c2;
+    document.getElementById('diy-lcd').value = diyConf.lcd;
+    document.getElementById('diy-fg').value = diyConf.fg;
+    document.getElementById('diy-btn').value = diyConf.btn;
+    document.getElementById('diy-bdr').value = diyConf.bdr;
+
+    const cg = document.getElementById('charm-grid'); cg.innerHTML = '';
+    CHARMS.forEach(c => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'deco-btn' + (eqCharm === c.id ? ' active' : '');
+      b.innerHTML = `${c.icon}<span>${c.name}</span>`;
+      b.addEventListener('click', () => {
+        playClick(1150, 0.025, 14); eqCharm = c.id; Store.set('syt_charm', eqCharm);
+        renderDecoOnBody(); renderDecoTab();
+      });
+      cg.appendChild(b);
+    });
+
+    const sg = document.getElementById('sticker-grid'); sg.innerHTML = '';
+    STICKERS.forEach(s => {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'deco-btn' + (eqSticker === s.id ? ' active' : '');
+      b.innerHTML = `${s.icon}<span>${s.name}</span>`;
+      b.addEventListener('click', () => {
+        playClick(1150, 0.025, 14); eqSticker = s.id; Store.set('syt_sticker', eqSticker);
+        renderDecoOnBody(); renderDecoTab();
+      });
+      sg.appendChild(b);
+    });
+  }
+
+  document.getElementById('btn-apply-diy').addEventListener('click', () => {
+    diyConf = {
+      c1: document.getElementById('diy-c1').value, c2: document.getElementById('diy-c2').value,
+      lcd: document.getElementById('diy-lcd').value, fg: document.getElementById('diy-fg').value,
+      btn: document.getElementById('diy-btn').value, bdr: document.getElementById('diy-bdr').value
+    };
+    Store.set('syt_diy_skin', diyConf);
+    upsertDiySkin(); applySkin('custom_diy'); renderSkinGrid();
+    playClick(1320, 0.04, [18, 25, 18]);
+    showToast('🎨 オリジナルスキンを保存＆装着しました！');
+  });
+
+  document.querySelectorAll('#skins-modal .tab-btn').forEach(btn => btn.addEventListener('click', () => {
+    const isDeco = btn.dataset.tab === 'deco';
+    const el = document.getElementById('tab-deco');
+    if (el) el.style.display = isDeco ? 'block' : 'none';
+    if (isDeco) renderDecoTab();
+  }));
+  renderDecoOnBody();
+// =========================================================
+  // Multi-Playlist & 5-Band Manual EQ
+  // =========================================================
+  let multiPl = Store.get('syt_playlists', null);
+  if (!multiPl || !Array.isArray(multiPl.lists) || !multiPl.lists.length) {
+    multiPl = {
+      activeId: 'main',
+      lists: [{ id: 'main', name: 'メイン', tracks: state.playlist || [] }]
+    };
+    Store.set('syt_playlists', multiPl);
+  } else {
+    const activeObj = multiPl.lists.find(l => l.id === multiPl.activeId) || multiPl.lists[0];
+    multiPl.activeId = activeObj.id;
+    state.playlist = activeObj.tracks || [];
+    if (state.idx >= state.playlist.length) state.idx = 0;
+  }
+
+  const _origSaveState = saveState;
+  saveState = function () {
+    const cur = multiPl.lists.find(l => l.id === multiPl.activeId);
+    if (cur) cur.tracks = state.playlist;
+    Store.set('syt_playlists', multiPl);
+    _origSaveState();
+  };
+
+  function renderMultiPlaylistBar() {
+    const wrap = document.getElementById('mpl-tabs');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    multiPl.lists.forEach(pl => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mpl-chip' + (pl.id === multiPl.activeId ? ' active' : '');
+      btn.textContent = `📁 ${pl.name} (${(pl.tracks || []).length})`;
+      btn.addEventListener('click', () => {
+        if (pl.id === multiPl.activeId) return;
+        playClick(1120, 0.025, 14);
+        const prev = multiPl.lists.find(l => l.id === multiPl.activeId);
+        if (prev) prev.tracks = state.playlist;
+        multiPl.activeId = pl.id;
+        state.playlist = pl.tracks || [];
+        state.idx = 0;
+        state.menuCursor = 0;
+        stopAllPlayback();
+        saveState();
+        renderMultiPlaylistBar();
+        renderPlaylistUI();
+        renderLCD();
+        showToast(`📁 「${pl.name}」に切り替えました`);
+      });
+      wrap.appendChild(btn);
+    });
+  }
+
+  document.getElementById('btn-mpl-add').addEventListener('click', () => {
+    playClick(1150, 0.025, 14);
+    const name = prompt('新しいプレイリスト名を入力してください', `リスト ${multiPl.lists.length + 1}`);
+    if (!name || !name.trim()) return;
+    const prev = multiPl.lists.find(l => l.id === multiPl.activeId);
+    if (prev) prev.tracks = state.playlist;
+    const newPl = { id: 'pl_' + Date.now(), name: name.trim().slice(0, 16), tracks: [] };
+    multiPl.lists.push(newPl);
+    multiPl.activeId = newPl.id;
+    state.playlist = newPl.tracks;
+    state.idx = 0;
+    stopAllPlayback();
+    saveState();
+    renderMultiPlaylistBar();
+    renderPlaylistUI();
+    renderLCD();
+    showToast(`📁 「${newPl.name}」を作成しました`);
+  });
+
+  document.getElementById('btn-mpl-ren').addEventListener('click', () => {
+    const cur = multiPl.lists.find(l => l.id === multiPl.activeId);
+    if (!cur) return;
+    const name = prompt('プレイリスト名を変更', cur.name);
+    if (!name || !name.trim()) return;
+    cur.name = name.trim().slice(0, 16);
+    saveState();
+    renderMultiPlaylistBar();
+    showToast(`✎ 「${cur.name}」に変更しました`);
+  });
+
+  document.getElementById('btn-mpl-del').addEventListener('click', () => {
+    if (multiPl.lists.length <= 1) { showToast('最後のプレイリストは削除できません'); return; }
+    const cur = multiPl.lists.find(l => l.id === multiPl.activeId);
+    if (!cur || !confirm(`プレイリスト「${cur.name}」を削除しますか？`)) return;
+    multiPl.lists = multiPl.lists.filter(l => l.id !== multiPl.activeId);
+    multiPl.activeId = multiPl.lists[0].id;
+    state.playlist = multiPl.lists[0].tracks || [];
+    state.idx = 0;
+    stopAllPlayback();
+    saveState();
+    renderMultiPlaylistBar();
+    renderPlaylistUI();
+    renderLCD();
+    showToast(`🗑 「${cur.name}」を削除しました`);
+  });
+
+  // 5-Band Manual EQ
+  const EQ5_BANDS = [
+    { freq: 60, label: '60Hz', type: 'lowshelf' },
+    { freq: 230, label: '230Hz', type: 'peaking' },
+    { freq: 910, label: '910Hz', type: 'peaking' },
+    { freq: 3600, label: '3.6kHz', type: 'peaking' },
+    { freq: 14000, label: '14kHz', type: 'highshelf' }
+  ];
+  const EQ5_PRESETS = {
+    flat: [0, 0, 0, 0, 0],
+    bass: [8, 5, 0, 1, 2],
+    vocal: [-2, 1, 5, 4, 1],
+    rock: [5, 2, -1, 4, 6],
+    night: [-5, 1, 2, -2, -4]
+  };
+  let eq5Gains = Store.get('syt_eq5_gains', [0, 0, 0, 0, 0]);
+  if (!Array.isArray(eq5Gains) || eq5Gains.length !== 5) eq5Gains = [0, 0, 0, 0, 0];
+  let eq5Nodes = [];
+
+  function connectManualEqChain(ctx, inputNode, outputNode) {
+    eq5Nodes = EQ5_BANDS.map((b, i) => {
+      const f = ctx.createBiquadFilter();
+      f.type = b.type;
+      f.frequency.value = b.freq;
+      if (b.type === 'peaking') f.Q.value = 1.1;
+      f.gain.value = eq5Gains[i] || 0;
+      return f;
+    });
+    let prev = inputNode;
+    eq5Nodes.forEach(node => { prev.connect(node); prev = node; });
+    prev.connect(outputNode);
+  }
+
+  function applyManualEqGains() {
+    eq5Nodes.forEach((node, i) => { node.gain.value = eq5Gains[i] || 0; });
+    Store.set('syt_eq5_gains', eq5Gains);
+  }
+
+  function renderEq5Modal() {
+    const box = document.getElementById('eq5-sliders');
+    if (!box) return;
+    box.innerHTML = '';
+    EQ5_BANDS.forEach((b, i) => {
+      const val = eq5Gains[i] || 0;
+      const col = document.createElement('div');
+      col.className = 'eq5-col';
+      col.innerHTML = `
+        <span class="eq5-val" id="eq5-v-${i}">${val > 0 ? '+' + val : val}dB</span>
+        <input type="range" class="eq5-slider" min="-12" max="12" step="1" value="${val}">
+        <span class="eq5-freq">${b.label}</span>
+      `;
+      col.querySelector('input').addEventListener('input', (e) => {
+        const g = Number(e.target.value);
+        eq5Gains[i] = g;
+        document.getElementById(`eq5-v-${i}`).textContent = (g > 0 ? '+' + g : g) + 'dB';
+        applyManualEqGains();
+      });
+      box.appendChild(col);
+    });
+  }
+
+  document.getElementById('btn-open-eq5').addEventListener('click', () => {
+    playClick(1050, 0.025, 16);
+    renderEq5Modal();
+    document.getElementById('eq5-modal').classList.add('open');
+  });
+
+  document.querySelectorAll('.eq5-preset-btn').forEach(btn => btn.addEventListener('click', () => {
+    const p = EQ5_PRESETS[btn.dataset.eqp];
+    if (!p) return;
+    playClick(1180, 0.025, 14);
+    eq5Gains = [...p];
+    applyManualEqGains();
+    renderEq5Modal();
+    showToast(`🎚 EQプリセット「${btn.textContent}」を適用`);
+  }));
+
+  renderMultiPlaylistBar();
+// =========================================================
+  // LCD Mini Game (Snake) & Play Statistics Report
+  // =========================================================
+  let trackPlayCounts = Store.get('syt_track_counts', {});
+  const _origPlayTrackAt = playTrackAt;
+  playTrackAt = async function (origIndex, autoplay = true) {
+    if (autoplay && state.playlist.length) {
+      const idx = (origIndex + state.playlist.length) % state.playlist.length;
+      const tr = state.playlist[idx];
+      if (tr) {
+        const key = tr.type === 'local' ? ('L:' + (tr.fileName || tr.title)) : ('Y:' + (tr.videoId || tr.title));
+        if (!trackPlayCounts[key]) trackPlayCounts[key] = { title: tr.title, count: 0 };
+        trackPlayCounts[key].title = tr.title;
+        trackPlayCounts[key].count++;
+        Store.set('syt_track_counts', trackPlayCounts);
+      }
+    }
+    return _origPlayTrackAt(origIndex, autoplay);
+  };
+
+  function renderReportModal() {
+    const grid = document.getElementById('rep-summary-grid');
+    const favCount = state.playlist.filter(t => t.fav).length;
+    const skinPct = Math.round((state.owned.length / SKINS.length) * 100);
+    const achPct = Math.round((state.claimedAch.length / ACHIEVEMENTS.length) * 100);
+    const gameHi = Store.get('syt_snake_hi', 0);
+    grid.innerHTML = `
+      <div class="rep-card"><div class="rep-num">${fmtHMS(state.playSec)}</div><div class="rep-lbl">総再生時間</div></div>
+      <div class="rep-card"><div class="rep-num">${state.plays} 回</div><div class="rep-lbl">総再生回数</div></div>
+      <div class="rep-card"><div class="rep-num">${skinPct}%</div><div class="rep-lbl">スキン収集 (${state.owned.length}/${SKINS.length})</div></div>
+      <div class="rep-card"><div class="rep-num">${achPct}%</div><div class="rep-lbl">実績達成 (${state.claimedAch.length}/${ACHIEVEMENTS.length})</div></div>
+      <div class="rep-card"><div class="rep-num">★ ${favCount}</div><div class="rep-lbl">お気に入り曲</div></div>
+      <div class="rep-card"><div class="rep-num">🐍 ${gameHi}</div><div class="rep-lbl">ミニゲーム最高点</div></div>
+    `;
+    const listEl = document.getElementById('rep-top-list');
+    const sorted = Object.values(trackPlayCounts).sort((a, b) => b.count - a.count).slice(0, 5);
+    if (!sorted.length) {
+      listEl.innerHTML = '<div style="font-size:11px;color:#94a3b8;text-align:center;padding:12px;">まだ再生履歴がありません。曲を再生すると記録されます！</div>';
+    } else {
+      listEl.innerHTML = sorted.map((item, i) => `
+        <div class="rep-top-row">
+          <span class="rep-rank">#${i + 1}</span>
+          <span class="rep-title">${escapeHtml(item.title)}</span>
+          <span class="rep-cnt">${item.count} 回</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  document.getElementById('btn-open-report').addEventListener('click', () => {
+    playClick(1050, 0.025, 16);
+    renderReportModal();
+    document.getElementById('report-modal').classList.add('open');
+  });
+
+  // --- LCD Snake Mini Game ---
+  const gameView = document.getElementById('lcd-game-view');
+  const gameCanvas = document.getElementById('lcd-game-canvas');
+  const gCtx = gameCanvas.getContext('2d');
+  const G_CELL = 10, G_COLS = 22, G_ROWS = 12;
+  let gameActive = false, gameTimer = null, snake = [], gDir = { x: 1, y: 0 }, gNextDir = { x: 1, y: 0 }, gFood = { x: 12, y: 6 }, gScore = 0;
+  let gHi = Store.get('syt_snake_hi', 0);
+
+  function spawnFood() {
+    while (true) {
+      const fx = Math.floor(Math.random() * G_COLS), fy = Math.floor(Math.random() * G_ROWS);
+      if (!snake.some(s => s.x === fx && s.y === fy)) { gFood = { x: fx, y: fy }; break; }
+    }
+  }
+
+  function resetSnakeGame() {
+    snake = [{ x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }];
+    gDir = { x: 1, y: 0 }; gNextDir = { x: 1, y: 0 }; gScore = 0;
+    spawnFood();
+    document.getElementById('game-score-lbl').textContent = `SCORE 0 / HI ${gHi}`;
+    document.getElementById('game-msg-lbl').textContent = '▲▼◀▶ で操作 / ▶でリスタート';
+    drawSnakeGame();
+  }
+
+  function drawSnakeGame() {
+    const fg = getComputedStyle(document.documentElement).getPropertyValue('--lcd-fg').trim() || '#38bdf8';
+    gCtx.clearRect(0, 0, gameCanvas.width, gameCanvas.height);
+    gCtx.fillStyle = '#fde047';
+    gCtx.fillRect(gFood.x * G_CELL + 1, gFood.y * G_CELL + 1, G_CELL - 2, G_CELL - 2);
+    snake.forEach((seg, idx) => {
+      gCtx.fillStyle = idx === 0 ? '#ffffff' : fg;
+      gCtx.fillRect(seg.x * G_CELL + 1, seg.y * G_CELL + 1, G_CELL - 2, G_CELL - 2);
+    });
+  }
+
+  function tickSnakeGame() {
+    gDir = gNextDir;
+    const head = { x: snake[0].x + gDir.x, y: snake[0].y + gDir.y };
+    if (head.x < 0 || head.x >= G_COLS || head.y < 0 || head.y >= G_ROWS || snake.some(s => s.x === head.x && s.y === head.y)) {
+      clearInterval(gameTimer); gameTimer = null;
+      playClick(300, 0.08, [20, 30, 20]);
+      document.getElementById('game-msg-lbl').textContent = 'GAME OVER! ▶ボタンで再挑戦';
+      return;
+    }
+    snake.unshift(head);
+    if (head.x === gFood.x && head.y === gFood.y) {
+      gScore += 10;
+      state.coins += 5;
+      if (gScore > gHi) { gHi = gScore; Store.set('syt_snake_hi', gHi); }
+      saveState(); renderHUD();
+      playClick(1350, 0.03, 14);
+      document.getElementById('game-score-lbl').textContent = `SCORE ${gScore} / HI ${gHi}`;
+      spawnFood();
+    } else {
+      snake.pop();
+    }
+    drawSnakeGame();
+  }
+
+  function setGameActive(on) {
+    gameActive = on;
+    gameView.classList.toggle('active', on);
+    if (on) {
+      resetSnakeGame();
+      clearInterval(gameTimer);
+      gameTimer = setInterval(tickSnakeGame, 165);
+      showToast('🕹 ミニゲーム起動！エサ1個で +5 COINS');
+    } else {
+      clearInterval(gameTimer); gameTimer = null;
+      showToast('📟 音楽プレイヤー画面に戻りました');
+    }
+  }
+
+  document.getElementById('btn-toggle-game').addEventListener('click', () => {
+    playClick(1150, 0.025, 16);
+    setGameActive(!gameActive);
+  });
+
+  function steerSnake(dx, dy) {
+    if (gDir.x + dx === 0 && gDir.y + dy === 0) return;
+    gNextDir = { x: dx, y: dy };
+  }
+
+  // Intercept player buttons & arrow keys while mini-game is active
+  const gameBtnMap = [
+    ['btn-up', () => steerSnake(0, -1)],
+    ['btn-down', () => steerSnake(0, 1)],
+    ['btn-prev', () => steerSnake(-1, 0)],
+    ['btn-next', () => steerSnake(1, 0)],
+    ['btn-play', () => { if (!gameTimer) { resetSnakeGame(); gameTimer = setInterval(tickSnakeGame, 165); } }]
+  ];
+  gameBtnMap.forEach(([id, fn]) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      if (!gameActive) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+      playClick(1050, 0.015, 10); fn();
+    }, true);
+    el.addEventListener('click', (e) => {
+      if (!gameActive) return;
+      e.stopImmediatePropagation(); e.preventDefault();
+    }, true);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!gameActive) return;
+    if (e.code === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); steerSnake(0, -1); }
+    else if (e.code === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); steerSnake(0, 1); }
+    else if (e.code === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); steerSnake(-1, 0); }
+    else if (e.code === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); steerSnake(1, 0); }
+    else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setGameActive(false); }
+  }, true);
   requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
