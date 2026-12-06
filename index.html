@@ -2763,39 +2763,225 @@ async function tryAutoRecoverFromSavedDir(tr) {
   document.getElementById('search-form').addEventListener('submit', (e) => { e.preventDefault(); vibrate(15); const raw = document.getElementById('search-input').value.trim(); if (raw) runSearchOrUrl(raw, false); });
   document.getElementById('btn-add-url-only').addEventListener('click', () => { vibrate(15); const raw = document.getElementById('search-input').value.trim(); if (!raw) { showToast('上の欄にYouTubeのURLまたは曲名を入力してください'); document.getElementById('search-input').focus(); return; } runSearchOrUrl(raw, true); });
 
-  // Hardware Controls
-  function guardHold() { if (state.hold) { playClick(260, 0.04, [12, 24, 12]); showToast('🔒 HOLDロック中（右上のスイッチで解除）'); return true; } return false; }
-  document.getElementById('btn-menu').addEventListener('click', () => { if (guardHold()) return; playClick(1050, 0.025, 16); state.menuOpen = !state.menuOpen; if (state.menuOpen) { const pos = getFilteredIndices().indexOf(state.idx); state.menuCursor = pos !== -1 ? pos : 0; } updateLcdViewMode(); if (state.menuOpen) renderLcdListView(); });
-  document.getElementById('btn-disp').addEventListener('click', () => {
-    if (guardHold()) return; playClick(1100, 0.025, 16); state.menuOpen = false;
-    if (state.videoOff) { state.thumbView = !state.thumbView; state.dispUsed = true; checkAchievements(); saveState(); updateLcdViewMode(); showToast(state.thumbView ? '🖼 サムネイル表示モード' : '📟 EQ / LCD表示モード'); return; }
-    if (state.activeSource === 'local') { showToast('📁 ローカル楽曲再生中はLCD専用モードです'); return; }
-    state.videoVisible = !state.videoVisible; updateLcdViewMode();
-    if (state.videoVisible) { state.dispUsed = true; checkAchievements(); saveState(); showToast('📺 ミニ映像モード ON'); } else showToast('📟 LCD表示モード');
+// Hardware Controls (Short Press + Long Press Support)
+  function guardHold() {
+    if (state.hold) {
+      playClick(260, 0.04, [12, 24, 12]);
+      showToast('🔒 HOLDロック中（右上のスイッチで解除）');
+      return true;
+    }
+    return false;
+  }
+
+  function bindHwPress(el, onShort, onLong, holdMs = 450) {
+    let timer = null;
+    let longFired = false;
+    let pointerActive = false;
+
+    const clear = () => {
+      if (timer) { clearTimeout(timer); timer = null; }
+    };
+
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      pointerActive = true;
+      longFired = false;
+      clear();
+      if (onLong) {
+        timer = setTimeout(() => {
+          longFired = true;
+          timer = null;
+          onLong();
+        }, holdMs);
+      }
+    });
+
+    el.addEventListener('pointerup', () => {
+      if (!pointerActive) return;
+      pointerActive = false;
+      clear();
+      if (!longFired && onShort) onShort();
+    });
+
+    el.addEventListener('pointerleave', () => { pointerActive = false; clear(); });
+    el.addEventListener('pointercancel', () => { pointerActive = false; clear(); });
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  function cyclePlaybackSpeedFromPlayer() {
+    if (!state.ownedMods.includes('speed')) {
+      playClick(420, 0.04, [12, 24, 12]);
+      showToast('🔒 再生速度はショップの「⚡MOD」で解放できます');
+      return;
+    }
+    playClick(1280, 0.03, [18, 28, 18]);
+    state.playbackRate = SPEED_STEPS[(SPEED_STEPS.indexOf(state.playbackRate) + 1) % SPEED_STEPS.length];
+    saveState();
+    applyPlaybackRate();
+    document.getElementById('lcd-status-mid').textContent = `SPEED ${state.playbackRate}x`;
+    showToast(`⏩ 再生速度: ${state.playbackRate}x`);
+  }
+
+  function cycleSleepTimerFromPlayer() {
+    if (!state.ownedMods.includes('sleep')) {
+      playClick(420, 0.04, [12, 24, 12]);
+      showToast('🔒 スリープタイマーはショップの「⚡MOD」で解放できます');
+      return;
+    }
+    playClick(1120, 0.03, [18, 28, 18]);
+    const curMin = state.sleepSecLeft > 0 ? Math.ceil(state.sleepSecLeft / 60) : 0;
+    const nextMin = SLEEP_STEPS.find(m => m > curMin) || 0;
+    state.sleepSecLeft = nextMin * 60;
+    renderModBar();
+    renderLCD();
+    document.getElementById('lcd-status-mid').textContent = nextMin > 0 ? `SLEEP ${nextMin}M` : 'SLEEP OFF';
+    showToast(nextMin > 0 ? `💤 スリープ: ${nextMin}分後に停止` : '💤 スリープタイマー OFF');
+  }
+
+  function seekByOffset(sec) {
+    if (!getFilteredIndices().length) return;
+    playClick(1040, 0.02, 12);
+    if (state.activeSource === 'local' && isFinite(localAudio.duration) && localAudio.duration > 0) {
+      localAudio.currentTime = Math.max(0, Math.min(localAudio.duration, localAudio.currentTime + sec));
+    } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getCurrentTime) {
+      const cur = ytPlayer.getCurrentTime() || 0;
+      const dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
+      ytPlayer.seekTo(Math.max(0, dur ? Math.min(dur, cur + sec) : cur + sec), true);
+    }
+    document.getElementById('lcd-status-mid').textContent = sec > 0 ? `+${sec}s >>` : `<< ${sec}s`;
+  }
+
+  // MENU: 短押しでリスト開閉
+  bindHwPress(document.getElementById('btn-menu'), () => {
+    if (guardHold()) return;
+    playClick(1050, 0.025, 16);
+    state.menuOpen = !state.menuOpen;
+    if (state.menuOpen) {
+      const pos = getFilteredIndices().indexOf(state.idx);
+      state.menuCursor = pos !== -1 ? pos : 0;
+    }
+    updateLcdViewMode();
+    if (state.menuOpen) renderLcdListView();
   });
-  document.getElementById('btn-mode').addEventListener('click', () => {
-    if (guardHold()) return; playClick(980, 0.025, 16);
-    if (state.repeat === 'ALL' && !state.shuffle) state.repeat = 'ONE'; else if (state.repeat === 'ONE' && !state.shuffle) { state.repeat = 'ALL'; state.shuffle = true; } else if (state.shuffle) { state.shuffle = false; state.repeat = 'OFF'; } else state.repeat = 'ALL';
-    saveState(); renderLCD(); showToast(`MODE: REP=${state.repeat} / SHF=${state.shuffle ? 'ON' : 'OFF'}`);
+
+  // DISP: 短押しでLCD/VIDEO切替、長押しでスリープタイマー
+  bindHwPress(
+    document.getElementById('btn-disp'),
+    () => {
+      if (guardHold()) return;
+      playClick(1100, 0.025, 16);
+      state.menuOpen = false;
+      if (state.videoOff) {
+        state.thumbView = !state.thumbView;
+        state.dispUsed = true;
+        checkAchievements();
+        saveState();
+        updateLcdViewMode();
+        showToast(state.thumbView ? '🖼 サムネイル表示モード' : '📟 EQ / LCD表示モード');
+        return;
+      }
+      if (state.activeSource === 'local') {
+        showToast('📁 ローカル楽曲再生中はLCD専用モードです');
+        return;
+      }
+      state.videoVisible = !state.videoVisible;
+      updateLcdViewMode();
+      if (state.videoVisible) {
+        state.dispUsed = true;
+        checkAchievements();
+        saveState();
+        showToast('📺 ミニ映像モード ON');
+      } else {
+        showToast('📟 LCD表示モード');
+      }
+    },
+    () => {
+      if (guardHold()) return;
+      cycleSleepTimerFromPlayer();
+    }
+  );
+
+  // MODE: 短押しでREP/SHF切替、長押しで再生速度変更
+  bindHwPress(
+    document.getElementById('btn-mode'),
+    () => {
+      if (guardHold()) return;
+      playClick(980, 0.025, 16);
+      if (state.repeat === 'ALL' && !state.shuffle) state.repeat = 'ONE';
+      else if (state.repeat === 'ONE' && !state.shuffle) { state.repeat = 'ALL'; state.shuffle = true; }
+      else if (state.shuffle) { state.shuffle = false; state.repeat = 'OFF'; }
+      else state.repeat = 'ALL';
+      saveState();
+      renderLCD();
+      showToast(`MODE: REP=${state.repeat} / SHF=${state.shuffle ? 'ON' : 'OFF'}`);
+    },
+    () => {
+      if (guardHold()) return;
+      cyclePlaybackSpeedFromPlayer();
+    }
+  );
+
+  document.getElementById('btn-up').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(1200, 0.022, 13);
+    const f = getFilteredIndices();
+    if (state.menuOpen && f.length) {
+      state.menuCursor = (state.menuCursor - 1 + f.length) % f.length;
+      renderLcdListView();
+    } else changeVolume(5);
   });
-  document.getElementById('btn-up').addEventListener('click', () => { if (guardHold()) return; playClick(1200, 0.022, 13); const f = getFilteredIndices(); if (state.menuOpen && f.length) { state.menuCursor = (state.menuCursor - 1 + f.length) % f.length; renderLcdListView(); } else changeVolume(5); });
-  document.getElementById('btn-down').addEventListener('click', () => { if (guardHold()) return; playClick(850, 0.022, 13); const f = getFilteredIndices(); if (state.menuOpen && f.length) { state.menuCursor = (state.menuCursor + 1) % f.length; renderLcdListView(); } else changeVolume(-5); });
+
+  document.getElementById('btn-down').addEventListener('click', () => {
+    if (guardHold()) return;
+    playClick(850, 0.022, 13);
+    const f = getFilteredIndices();
+    if (state.menuOpen && f.length) {
+      state.menuCursor = (state.menuCursor + 1) % f.length;
+      renderLcdListView();
+    } else changeVolume(-5);
+  });
+
   document.getElementById('side-vol-up').addEventListener('click', () => { if (!guardHold()) { playClick(1200, 0.022, 13); changeVolume(5); } });
   document.getElementById('side-vol-down').addEventListener('click', () => { if (!guardHold()) { playClick(850, 0.022, 13); changeVolume(-5); } });
-  document.getElementById('btn-prev').addEventListener('click', () => { if (!guardHold()) { playClick(900, 0.025, 16); prevTrack(); } });
-  document.getElementById('btn-next').addEventListener('click', () => { if (!guardHold()) { playClick(900, 0.025, 16); nextTrack(); } });
+
+  // ◀◀ / ▶▶: 短押しで曲送り・戻し、長押しで10秒スキップ
+  bindHwPress(
+    document.getElementById('btn-prev'),
+    () => { if (!guardHold()) { playClick(900, 0.025, 16); prevTrack(); } },
+    () => { if (!guardHold()) seekByOffset(-10); }
+  );
+  bindHwPress(
+    document.getElementById('btn-next'),
+    () => { if (!guardHold()) { playClick(900, 0.025, 16); nextTrack(); } },
+    () => { if (!guardHold()) seekByOffset(10); }
+  );
+
   document.getElementById('btn-play').addEventListener('click', () => {
-    if (guardHold()) return; playClick(1150, 0.028, 22);
-    if (state.menuOpen) { const f = getFilteredIndices(); state.menuOpen = false; updateLcdViewMode(); if (f.length) playTrackAt(f[Math.max(0, Math.min(f.length - 1, state.menuCursor))], true); } else togglePlayPause();
+    if (guardHold()) return;
+    playClick(1150, 0.028, 22);
+    if (state.menuOpen) {
+      const f = getFilteredIndices();
+      state.menuOpen = false;
+      updateLcdViewMode();
+      if (f.length) playTrackAt(f[Math.max(0, Math.min(f.length - 1, state.menuCursor))], true);
+    } else togglePlayPause();
   });
+
   document.getElementById('seek-bar').addEventListener('click', (e) => {
-    if (guardHold() || !getFilteredIndices().length) return; vibrate(12);
+    if (guardHold() || !getFilteredIndices().length) return;
+    vibrate(12);
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     if (state.activeSource === 'local' && isFinite(localAudio.duration) && localAudio.duration > 0) localAudio.currentTime = localAudio.duration * ratio;
     else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getDuration) { const d = ytPlayer.getDuration(); if (d) ytPlayer.seekTo(d * ratio, true); }
   });
-  document.getElementById('hold-switch').addEventListener('click', () => { state.hold = !state.hold; document.getElementById('hold-switch').classList.toggle('locked', state.hold); playClick(state.hold ? 650 : 1250, 0.028, state.hold ? [18, 28, 18] : 18); showToast(state.hold ? '🔒 HOLD ON' : '🔓 HOLD OFF'); });
+
+  document.getElementById('hold-switch').addEventListener('click', () => {
+    state.hold = !state.hold;
+    document.getElementById('hold-switch').classList.toggle('locked', state.hold);
+    playClick(state.hold ? 650 : 1250, 0.028, state.hold ? [18, 28, 18] : 18);
+    showToast(state.hold ? '🔒 HOLD ON' : '🔓 HOLD OFF');
+  });
 
   // =========================================================
   // Skins, Shop & Gacha
