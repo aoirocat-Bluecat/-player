@@ -867,6 +867,28 @@
     0%, 100% { box-shadow: 0 20px 45px rgba(236, 72, 153, 0.55), inset 0 0 16px rgba(56, 189, 248, 0.45); }
     50% { box-shadow: 0 20px 45px rgba(56, 189, 248, 0.65), inset 0 0 16px rgba(168, 85, 247, 0.55); }
   }
+/* Help Guide Modal */
+  .guide-sec {
+    background: #1e293b; border: 1px solid #334155; border-radius: 12px;
+    padding: 11px 12px; margin-bottom: 10px;
+  }
+  .guide-sec-title {
+    font-size: 12px; font-weight: 900; color: #38bdf8;
+    margin-bottom: 8px; display: flex; align-items: center; gap: 5px;
+  }
+  .guide-list { display: flex; flex-direction: column; gap: 7px; }
+  .guide-row {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 11px; line-height: 1.45; color: #cbd5e1;
+  }
+  .guide-key {
+    flex-shrink: 0; min-width: 72px; text-align: center;
+    background: #0f172a; border: 1px solid #475569; color: #fde047;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 6px;
+  }
+  .guide-key.long { border-color: #c084fc; color: #e9d5ff; }
+  .guide-note { font-size: 10px; color: #94a3b8; margin-top: 6px; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -893,6 +915,7 @@
       <button class="hud-btn" id="btn-open-skins" title="スキン・ショップ">🛍</button>
       <button class="hud-btn" id="btn-open-sync" title="他デバイスとデータ共有">☁</button>
       <button class="hud-btn" id="btn-open-ach" title="実績">🏆</button>
+<button class="hud-btn" id="btn-open-help" title="使い方ガイド">❓</button>
     </div>
   </div>
 
@@ -1252,7 +1275,61 @@
       <div class="modal-body" id="ach-list"></div>
     </div>
   </div>
+<!-- Help / User Guide Modal -->
+  <div class="modal-backdrop" id="help-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>📖 SONIC-YT 使い方ガイド</h2>
+        <button type="button" class="modal-close" data-close="help-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-sec">
+          <div class="guide-sec-title">🎛 本体ボタン操作（短押し）</div>
+          <div class="guide-list">
+            <div class="guide-row"><span class="guide-key">MENU</span><span>LCD内のプレイリスト画面を開く / 戻る</span></div>
+            <div class="guide-row"><span class="guide-key">DISP</span><span>LCD表示とミニ映像（またはサムネ）を切替</span></div>
+            <div class="guide-row"><span class="guide-key">MODE</span><span>リピート（ALL / ONE / OFF）＆ シャッフル切替</span></div>
+            <div class="guide-row"><span class="guide-key">▶ / ❚❚</span><span>再生・一時停止（リスト画面では選択中の曲を再生）</span></div>
+            <div class="guide-row"><span class="guide-key">▲ / ▼</span><span>音量調整（リスト画面ではカーソル上下移動）</span></div>
+            <div class="guide-row"><span class="guide-key">◀◀ / ▶▶</span><span>前の曲へ（再生4秒以降は頭出し） / 次の曲へ</span></div>
+            <div class="guide-row"><span class="guide-key">HOLD</span><span>右上のスイッチ。ONで誤操作防止ロック</span></div>
+            <div class="guide-row"><span class="guide-key">側面ボタン</span><span>本体右側の突起でも音量を上げ下げ可能</span></div>
+            <div class="guide-row"><span class="guide-key">シークバー</span><span>LCD下部のバーをタップして好きな位置へ移動</span></div>
+          </div>
+        </div>
 
+        <div class="guide-sec">
+          <div class="guide-sec-title">⚡ 本体ボタン長押し（0.45秒）</div>
+          <div class="guide-list">
+            <div class="guide-row"><span class="guide-key long">MODE 長押</span><span>再生速度を切替（1.0x〜1.5x / 0.75x）※要MOD解放</span></div>
+            <div class="guide-row"><span class="guide-key long">DISP 長押</span><span>スリープタイマー切替（15/30/60分）※要MOD解放</span></div>
+            <div class="guide-row"><span class="guide-key long">◀◀ 長押</span><span>10秒巻き戻し</span></div>
+            <div class="guide-row"><span class="guide-key long">▶▶ 長押</span><span>10秒早送り</span></div>
+          </div>
+        </div>
+
+        <div class="guide-sec">
+          <div class="guide-sec-title">🎵 曲の追加 ＆ プレイリスト</div>
+          <div class="guide-list">
+            <div class="guide-row"><span class="guide-key">🔍 検索</span><span>YouTubeの曲名検索、またはURLを貼って追加</span></div>
+            <div class="guide-row"><span class="guide-key">📁 端末の曲</span><span>MP3 / M4A / WAV / OGG / FLAC等をオフライン保存</span></div>
+            <div class="guide-row"><span class="guide-key">↕ 並び替え</span><span>ドラッグ（⋮⋮）や ▲▼ で曲順を自由に変更</span></div>
+            <div class="guide-row"><span class="guide-key">絞り込み</span><span>「すべて / ローカルのみ / YTのみ」で再生対象を切替</span></div>
+          </div>
+        </div>
+
+        <div class="guide-sec">
+          <div class="guide-sec-title">🛍 コイン・ショップ・データ共有</div>
+          <div class="guide-list">
+            <div class="guide-row"><span class="guide-key">¥ コイン</span><span>1分再生するごとにコイン獲得！実績達成でも大量GET</span></div>
+            <div class="guide-row"><span class="guide-key">🛍 SHOP</span><span>全56種スキンガチャ、MOD、LCD演出、EQ、DSPを解放</span></div>
+            <div class="guide-row"><span class="guide-key">☁ 共有</span><span>6桁コードで別端末へ直接転送、またはコード/JSON保存</span></div>
+          </div>
+          <div class="guide-note">※ローカル音声ファイル本体は端末内に保存されるため、別端末へ共有した後は必要に応じて「🔄 曲を更新/同期」で読み込んでください。</div>
+        </div>
+      </div>
+    </div>
+  </div>
   <div class="toast" id="toast"></div>
   <audio id="local-audio" preload="metadata"></audio>
 <script>
@@ -3350,6 +3427,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
   document.getElementById('btn-open-skins').addEventListener('click', () => { playClick(1050, 0.025, 16); renderSkinGrid(); renderShop(); renderHUD(); document.getElementById('skins-modal').classList.add('open'); });
   document.getElementById('btn-open-sync').addEventListener('click', () => { playClick(1050, 0.025, 16); document.getElementById('sync-modal').classList.add('open'); });
   document.getElementById('btn-open-ach').addEventListener('click', () => { playClick(1050, 0.025, 16); renderAchievements(); document.getElementById('ach-modal').classList.add('open'); });
+document.getElementById('btn-open-help').addEventListener('click', () => { playClick(1050, 0.025, 16); document.getElementById('help-modal').classList.add('open'); });
   document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => { vibrate(12); if (btn.dataset.close === 'sync-modal') destroySyncPeer(); document.getElementById(btn.dataset.close).classList.remove('open'); }));
   document.querySelectorAll('.modal-backdrop').forEach(bg => bg.addEventListener('click', (e) => { if (e.target === bg) { if (bg.id === 'sync-modal') destroySyncPeer(); bg.classList.remove('open'); } }));
 
