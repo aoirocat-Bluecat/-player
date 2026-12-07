@@ -1747,6 +1747,7 @@
     }
   };
 
+          
   // =========================================================
   // Resilient IndexedDB Storage
   // =========================================================
@@ -4674,11 +4675,17 @@ async function tryAutoRecoverFromSavedDir(tr) {
       { id: 'gold_legend', icon: '👑', name: '黄金のマスターモニター', price: 25000, bass: 6, treble: 6, coinMin: 160, desc: '究極ハイレゾ機 / 再生コイン +160/m', legend: true }
     ];
 
+    const PET_POS = [
+      { id: 'tr', label: '右中', css: { top: '74px', right: '10px', bottom: 'auto', left: 'auto' } },
+      { id: 'tl', label: '左中', css: { top: '74px', left: '10px', bottom: 'auto', right: 'auto' } },
+      { id: 'br', label: '右下', css: { bottom: '32px', right: '10px', top: 'auto', left: 'auto' } },
+      { id: 'bl', label: '左下', css: { bottom: '32px', left: '10px', top: 'auto', right: 'auto' } }
+    ];
+
     let gearState = Store.get('syt_gear_state', { owned: ['stock'], equipped: 'stock', tuneLv: 1 });
     if (!Array.isArray(gearState.owned)) gearState = { owned: ['stock'], equipped: 'stock', tuneLv: 1 };
     function saveGear() { Store.set('syt_gear_state', gearState); }
 
-    // Audio filter chain hook for equipped headphones
     let gearLowNode = null, gearHighNode = null;
     if (typeof connectManualEqChain === 'function') {
       const _origConnectEq = connectManualEqChain;
@@ -4705,12 +4712,9 @@ async function tryAutoRecoverFromSavedDir(tr) {
       if (gearHighNode) gearHighNode.gain.value = Math.round(g.treble * mult * 10) / 10;
     }
 
-    // Mount headphone badge onto player body top
-    const charmEl = document.getElementById('charm-hang');
-    const bodyHost = (charmEl && charmEl.parentElement) || document.querySelector('.player-body, .player, .device, .chassis');
+    const bodyHost = document.getElementById('mp3-body');
     let jackBadge = null;
     if (bodyHost) {
-      if (getComputedStyle(bodyHost).position === 'static') bodyHost.style.position = 'relative';
       jackBadge = document.createElement('div');
       jackBadge.className = 'gear-jack-badge';
       bodyHost.appendChild(jackBadge);
@@ -4723,10 +4727,10 @@ async function tryAutoRecoverFromSavedDir(tr) {
       jackBadge.textContent = `${g.icon} ${g.name} Lv.${gearState.tuneLv}`;
     }
 
-    // --- Sound Companion (Beat-Mini) ---
     let pet = Store.get('syt_beat_pet', {
-      name: 'ビートミニ', exp: 0, hunger: 80, bass: 0, treble: 0, visible: true
+      name: 'ビートミニ', exp: 0, hunger: 80, bass: 0, treble: 0, visible: true, pos: 'tr'
     });
+    if (!pet.pos) pet.pos = 'tr';
     function savePet() { Store.set('syt_beat_pet', pet); }
 
     function getPetForm() {
@@ -4741,30 +4745,35 @@ async function tryAutoRecoverFromSavedDir(tr) {
       return { lv, stage: 'タマゴ期', title: 'サウンド・シード', bonusMin: 0, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="6" y="3" width="4" height="2" fill="currentColor"/><rect x="4" y="5" width="8" height="6" fill="currentColor"/><rect x="5" y="11" width="6" height="2" fill="currentColor"/><rect x="6" y="7" width="4" height="2" fill="#090d16"/></svg>` };
     }
 
-    // Mount companion inside LCD
-    const lcdList = document.getElementById('lcd-list-view');
-    const lcdHost = lcdList && lcdList.parentElement;
+    const lcdHost = document.getElementById('lcd-screen');
     let petWidget = null;
     if (lcdHost) {
       petWidget = document.createElement('div');
       petWidget.className = 'lcd-pet-widget';
+      petWidget.style.zIndex = '5';
       lcdHost.appendChild(petWidget);
+    }
+
+    function applyPetPos() {
+      if (!petWidget) return;
+      const p = PET_POS.find(x => x.id === pet.pos) || PET_POS[0];
+      Object.assign(petWidget.style, p.css);
     }
 
     function renderPetOnLCD() {
       if (!petWidget) return;
       if (!pet.visible) { petWidget.style.display = 'none'; return; }
       petWidget.style.display = 'flex';
+      applyPetPos();
       const f = getPetForm();
-      const isPlaying = !!(state && state.playing);
+      const isPlaying = !!(state && state.isPlaying);
       petWidget.classList.toggle('dancing', isPlaying);
       const mood = pet.hunger < 25 ? 'ハラペコ' : (isPlaying ? '♪ノリノリ' : `Lv.${f.lv}`);
       petWidget.innerHTML = `<div class="lcd-pet-bubble">${mood}</div>${f.svg}`;
     }
 
-    // Passive coin bonus & pet growth every 60s of playback
     setInterval(() => {
-      if (!state || !state.playing) { renderPetOnLCD(); return; }
+      if (!state || !state.isPlaying) { renderPetOnLCD(); return; }
       const g = getActiveGear();
       const f = getPetForm();
       const gearBonus = Math.round(g.coinMin * (1 + (gearState.tuneLv - 1) * 0.15));
@@ -4780,7 +4789,6 @@ async function tryAutoRecoverFromSavedDir(tr) {
     }, 60000);
     setInterval(renderPetOnLCD, 2500);
 
-    // --- Modal Rendering ---
     const FOODS = [
       { id: 'note', name: '🎵 音の粒', price: 50, exp: 20, hun: 30, b: 0, t: 0, desc: '満腹+30 / EXP+20' },
       { id: 'bass', name: '🔊 重低音コア', price: 150, exp: 40, hun: 20, b: 3, t: 0, desc: 'EXP+40 / BASS傾向+3' },
@@ -4789,7 +4797,6 @@ async function tryAutoRecoverFromSavedDir(tr) {
     ];
 
     function renderGearPetModal() {
-      // Tune box
       const tuneCost = gearState.tuneLv * 300;
       const tuneBox = document.getElementById('gear-tune-box');
       tuneBox.innerHTML = `
@@ -4810,7 +4817,6 @@ async function tryAutoRecoverFromSavedDir(tr) {
         showToast(`🔧 機材チューニング Lv.${gearState.tuneLv} に強化！`);
       });
 
-      // Gear list
       const listEl = document.getElementById('gear-list');
       listEl.innerHTML = '';
       GEARS.forEach(g => {
@@ -4844,7 +4850,6 @@ async function tryAutoRecoverFromSavedDir(tr) {
         listEl.appendChild(row);
       });
 
-      // Pet Stage
       const f = getPetForm();
       const stageBox = document.getElementById('pet-stage-box');
       stageBox.innerHTML = `
@@ -4855,12 +4860,28 @@ async function tryAutoRecoverFromSavedDir(tr) {
           <button type="button" class="mpl-act-btn" id="btn-pet-ren">✎改名</button>
           <button type="button" class="mpl-act-btn" id="btn-pet-vis">${pet.visible ? 'LCD表示ON' : 'LCD表示OFF'}</button>
         </div>
+        <div id="pet-pos-bar" style="display:flex;gap:4px;justify-content:center;margin-top:6px;"></div>
         <div class="pet-bars">
           <div class="pet-stat">LEVEL<span>Lv.${f.lv} (${pet.exp % 100}%)</span></div>
           <div class="pet-stat">満腹度<span>${pet.hunger}%</span></div>
           <div class="pet-stat">傾向/恩恵<span>B${pet.bass}:T${pet.treble} (+${f.bonusMin}¥/m)</span></div>
         </div>
       `;
+      const posBar = stageBox.querySelector('#pet-pos-bar');
+      PET_POS.forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mpl-act-btn';
+        if (pet.pos === p.id) b.style.cssText = 'border-color:#38bdf8;color:#e0f2fe;background:rgba(56,189,248,0.2);';
+        b.textContent = '位置:' + p.label;
+        b.addEventListener('click', () => {
+          playClick(1150, 0.02, 12);
+          pet.pos = p.id;
+          savePet(); renderPetOnLCD(); renderGearPetModal();
+        });
+        posBar.appendChild(b);
+      });
+
       document.getElementById('btn-pet-ren').addEventListener('click', () => {
         const n = prompt('相棒の名前を入力', pet.name);
         if (!n || !n.trim()) return;
@@ -4872,7 +4893,6 @@ async function tryAutoRecoverFromSavedDir(tr) {
         savePet(); renderPetOnLCD(); renderGearPetModal();
       });
 
-      // Pet Foods
       const fGrid = document.getElementById('pet-food-grid');
       fGrid.innerHTML = '';
       FOODS.forEach(fd => {
@@ -4882,7 +4902,8 @@ async function tryAutoRecoverFromSavedDir(tr) {
         btn.innerHTML = `
           <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
             <span>${fd.name}</span><span style="color:#fde047;">${fd.price}¥</span>
-          </div>
+ 
+</div>
           <div style="font-size:9.5px;color:#94a3b8;margin-top:3px;">${fd.desc}</div>
         `;
         btn.addEventListener('click', () => {
@@ -4920,8 +4941,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
 
     renderGearOnBody();
     renderPetOnLCD();
-  })();
-  requestPersistentStorage();
+  })(); requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
   applySkin(state.equipped);
