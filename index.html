@@ -1063,6 +1063,19 @@
   .deco-pos-btn.active {
     border-color: #38bdf8; color: #e0f2fe; background: rgba(56, 189, 248, 0.18);
   }
+/* LCD Multi-Game Tabs */
+  .lcd-game-tabs {
+    width: 100%; display: flex; gap: 4px; margin-bottom: 3px;
+  }
+  .g-tab {
+    flex: 1; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--lcd-fg);
+    color: var(--lcd-fg); border-radius: 4px; padding: 1px 0;
+    font-size: 11px; cursor: pointer; opacity: 0.6; line-height: 1.2;
+  }
+  .g-tab.active {
+    opacity: 1; background: var(--lcd-fg); color: var(--lcd-bg); font-weight: 900;
+  }
+  #lcd-game-canvas { max-height: 94px; width: 220px; }
 </style>
 </head>
 <body>
@@ -1190,6 +1203,12 @@
           <!-- Paginated Playlist LCD View -->
           <div class="lcd-list" id="lcd-list-view"></div>
 <div class="lcd-game-view" id="lcd-game-view">
+<div class="lcd-game-tabs" id="lcd-game-tabs">
+              <button type="button" class="g-tab active" data-g="snake">🐍</button>
+              <button type="button" class="g-tab" data-g="breakout">🧱</button>
+              <button type="button" class="g-tab" data-g="invader">👾</button>
+              <button type="button" class="g-tab" data-g="slot">🎰</button>
+            </div>
             <div class="lcd-game-hud">
               <span>🐍 SNAKE</span>
               <span id="game-score-lbl">SCORE 0 / HI 0</span>
@@ -4227,6 +4246,307 @@ async function tryAutoRecoverFromSavedDir(tr) {
   };
 
   applyDecoPositions();
+// =========================================================
+  // LCD Multi-Game Arcade (Snake / Breakout / Invader / Slot)
+  // =========================================================
+  (function initArcadeSuite() {
+    const view = document.getElementById('lcd-game-view');
+    const canvas = document.getElementById('lcd-game-canvas');
+    const ctx = canvas.getContext('2d');
+    const scoreLbl = document.getElementById('game-score-lbl');
+    const msgLbl = document.getElementById('game-msg-lbl');
+    const titleSpan = view.querySelector('.lcd-game-hud span');
+
+    // Replace old toggle button listener cleanly
+    const oldToggle = document.getElementById('btn-toggle-game');
+    const toggleBtn = oldToggle.cloneNode(true);
+    oldToggle.replaceWith(toggleBtn);
+
+    let active = false;
+    let mode = 'snake';
+    let loopId = null;
+    const keys = { left: false, right: false };
+
+    const getFg = () => getComputedStyle(document.documentElement).getPropertyValue('--lcd-fg').trim() || '#38bdf8';
+
+    // --- 1. SNAKE ---
+    const CELL = 10, COLS = 22, ROWS = 12;
+    let snk = [], sDir = { x: 1, y: 0 }, sNext = { x: 1, y: 0 }, sFood = { x: 12, y: 6 }, sScore = 0;
+    let sHi = Store.get('syt_snake_hi', 0);
+    function snkFood() {
+      while (true) {
+        const fx = Math.floor(Math.random() * COLS), fy = Math.floor(Math.random() * ROWS);
+        if (!snk.some(s => s.x === fx && s.y === fy)) { sFood = { x: fx, y: fy }; break; }
+      }
+    }
+    function startSnake() {
+      titleSpan.textContent = '🐍 SNAKE';
+      snk = [{ x: 6, y: 6 }, { x: 5, y: 6 }, { x: 4, y: 6 }];
+      sDir = { x: 1, y: 0 }; sNext = { x: 1, y: 0 }; sScore = 0; snkFood();
+      scoreLbl.textContent = `SCORE 0 / HI ${sHi}`;
+      msgLbl.textContent = '▲▼◀▶ で操作 / エサ+5¥';
+      loopId = setInterval(() => {
+        sDir = sNext;
+        const h = { x: snk[0].x + sDir.x, y: snk[0].y + sDir.y };
+        if (h.x < 0 || h.x >= COLS || h.y < 0 || h.y >= ROWS || snk.some(s => s.x === h.x && s.y === h.y)) {
+          clearInterval(loopId); loopId = null;
+          playClick(300, 0.08, [20, 30, 20]);
+          msgLbl.textContent = 'GAME OVER! ▶で再挑戦';
+          return;
+        }
+        snk.unshift(h);
+        if (h.x === sFood.x && h.y === sFood.y) {
+          sScore += 10; state.coins += 5;
+          if (sScore > sHi) { sHi = sScore; Store.set('syt_snake_hi', sHi); }
+          saveState(); renderHUD(); playClick(1350, 0.03, 14);
+          scoreLbl.textContent = `SCORE ${sScore} / HI ${sHi}`;
+          snkFood();
+        } else snk.pop();
+        const fg = getFg();
+        ctx.clearRect(0, 0, 220, 120);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(sFood.x * CELL + 1, sFood.y * CELL + 1, CELL - 2, CELL - 2);
+        snk.forEach((p, i) => { ctx.fillStyle = i === 0 ? '#fff' : fg; ctx.fillRect(p.x * CELL + 1, p.y * CELL + 1, CELL - 2, CELL - 2); });
+      }, 160);
+    }
+
+    // --- 2. BREAKOUT ---
+    let padX = 90, bBall = {}, bricks = [], brScore = 0, brDead = false;
+    function initBricks() {
+      bricks = [];
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) bricks.push({ x: 8 + c * 26, y: 8 + r * 11, w: 23, h: 8, alive: true });
+    }
+    function startBreakout() {
+      titleSpan.textContent = '🧱 BREAKOUT';
+      padX = 88; bBall = { x: 110, y: 92, vx: 2.3, vy: -2.3 }; brScore = 0; brDead = false;
+      initBricks();
+      scoreLbl.textContent = `SCORE 0`;
+      msgLbl.textContent = '◀▶ でバー移動 / 破壊+2¥';
+      loopId = setInterval(() => {
+        if (keys.left) padX = Math.max(2, padX - 5);
+        if (keys.right) padX = Math.min(220 - 46, padX + 5);
+        bBall.x += bBall.vx; bBall.y += bBall.vy;
+        if (bBall.x < 3 || bBall.x > 217) bBall.vx *= -1;
+        if (bBall.y < 3) bBall.vy *= -1;
+        if (bBall.y >= 104 && bBall.y <= 112 && bBall.x >= padX - 2 && bBall.x <= padX + 46 && bBall.vy > 0) {
+          bBall.vy = -Math.abs(bBall.vy);
+          bBall.vx = ((bBall.x - (padX + 22)) / 22) * 3.2;
+          playClick(950, 0.015, 8);
+        }
+        bricks.forEach(b => {
+          if (b.alive && bBall.x >= b.x && bBall.x <= b.x + b.w && bBall.y >= b.y && bBall.y <= b.y + b.h) {
+            b.alive = false; bBall.vy *= -1; brScore += 10; state.coins += 2;
+            saveState(); renderHUD(); playClick(1300, 0.02, 10);
+            scoreLbl.textContent = `SCORE ${brScore}`;
+          }
+        });
+        if (bricks.every(b => !b.alive)) {
+          state.coins += 50; saveState(); renderHUD();
+          showToast('🧱 STAGE CLEAR! +50 COINS!');
+          initBricks(); bBall.y = 90; bBall.vy = -2.5;
+        }
+        if (bBall.y > 122) {
+          brDead = true; clearInterval(loopId); loopId = null;
+          playClick(300, 0.08, [20, 30, 20]);
+          msgLbl.textContent = 'GAME OVER! ▶で再挑戦';
+        }
+        const fg = getFg();
+        ctx.clearRect(0, 0, 220, 120);
+        bricks.forEach((b, i) => { if (b.alive) { ctx.fillStyle = i < 16 ? '#fde047' : fg; ctx.fillRect(b.x, b.y, b.w, b.h); } });
+        ctx.fillStyle = '#fff'; ctx.fillRect(padX, 108, 44, 6);
+        ctx.beginPath(); ctx.arc(bBall.x, bBall.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      }, 28);
+    }
+
+    // --- 3. MINI INVADER ---
+    let shipX = 104, bullets = [], enemies = [], eDir = 1, eTick = 0, invScore = 0, shootCd = 0;
+    function spawnWave() {
+      enemies = [];
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) enemies.push({ x: 18 + c * 26, y: 10 + r * 16, alive: true });
+    }
+    function startInvader() {
+      titleSpan.textContent = '👾 INVADER';
+      shipX = 104; bullets = []; eDir = 1; eTick = 0; invScore = 0; shootCd = 0;
+      spawnWave();
+      scoreLbl.textContent = `SCORE 0`;
+      msgLbl.textContent = '◀▶ 移動 / 自動連射 / 撃破+3¥';
+      loopId = setInterval(() => {
+        if (keys.left) shipX = Math.max(6, shipX - 4.5);
+        if (keys.right) shipX = Math.min(202, shipX + 4.5);
+        shootCd++;
+        if (shootCd >= 11) { bullets.push({ x: shipX + 6, y: 102 }); shootCd = 0; }
+        bullets.forEach(b => b.y -= 5);
+        bullets = bullets.filter(b => b.y > 0);
+        eTick++;
+        if (eTick >= 10) {
+          eTick = 0;
+          let hitEdge = false;
+          enemies.forEach(e => { if (e.alive && (e.x + eDir * 5 < 6 || e.x + eDir * 5 > 202)) hitEdge = true; });
+          if (hitEdge) { eDir *= -1; enemies.forEach(e => { if (e.alive) e.y += 7; }); }
+          else enemies.forEach(e => { if (e.alive) e.x += eDir * 5; });
+        }
+        bullets.forEach(b => {
+          enemies.forEach(e => {
+            if (e.alive && b.x >= e.x - 2 && b.x <= e.x + 14 && b.y >= e.y && b.y <= e.y + 10) {
+              e.alive = false; b.y = -99; invScore += 20; state.coins += 3;
+              saveState(); renderHUD(); playClick(1400, 0.02, 10);
+              scoreLbl.textContent = `SCORE ${invScore}`;
+            }
+          });
+        });
+        if (enemies.every(e => !e.alive)) {
+          state.coins += 60; saveState(); renderHUD();
+          showToast('👾 WAVE CLEAR! +60 COINS!');
+          spawnWave();
+        }
+        if (enemies.some(e => e.alive && e.y >= 96)) {
+          clearInterval(loopId); loopId = null;
+          playClick(300, 0.08, [20, 30, 20]);
+          msgLbl.textContent = 'INVADED! ▶で再挑戦';
+        }
+        const fg = getFg();
+        ctx.clearRect(0, 0, 220, 120);
+        ctx.fillStyle = '#fde047';
+        enemies.forEach(e => { if (e.alive) { ctx.fillRect(e.x, e.y, 12, 8); ctx.clearRect(e.x + 2, e.y + 2, 2, 2); ctx.clearRect(e.x + 8, e.y + 2, 2, 2); } });
+        ctx.fillStyle = '#fff';
+        bullets.forEach(b => ctx.fillRect(b.x, b.y, 2, 6));
+        ctx.fillStyle = fg;
+        ctx.fillRect(shipX, 106, 14, 7); ctx.fillRect(shipX + 5, 102, 4, 4);
+      }, 35);
+    }
+
+    // --- 4. MINI SLOT ---
+    const SYMS = ['7', '💎', '🍒', '⭐', '🔔', '🎵'];
+    let reels = [0, 0, 0], spinning = [false, false, false];
+    function drawSlot() {
+      const fg = getFg();
+      ctx.clearRect(0, 0, 220, 120);
+      for (let i = 0; i < 3; i++) {
+        const rx = 20 + i * 64;
+        ctx.strokeStyle = spinning[i] ? '#fde047' : fg;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(rx, 24, 52, 68);
+        ctx.fillStyle = SYMS[reels[i]] === '7' ? '#fde047' : '#fff';
+        ctx.font = 'bold 28px monospace';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(SYMS[reels[i]], rx + 26, 59);
+      }
+    }
+    function startSlot() {
+      titleSpan.textContent = '🎰 COIN SLOT';
+      spinning = [false, false, false];
+      scoreLbl.textContent = `BET 20¥ / 777=+500¥`;
+      msgLbl.textContent = '▶ボタンで回転＆ストップ！';
+      drawSlot();
+      loopId = setInterval(() => {
+        let any = false;
+        for (let i = 0; i < 3; i++) if (spinning[i]) { reels[i] = (reels[i] + 1) % SYMS.length; any = true; }
+        if (any) drawSlot();
+      }, 65);
+    }
+    function pressSlotAction() {
+      const idx = spinning.indexOf(true);
+      if (idx === -1) {
+        if (state.coins < 20) { showToast('コイン不足（1回 20 COINS）'); return; }
+        state.coins -= 20; saveState(); renderHUD();
+        reels = [Math.floor(Math.random() * 6), Math.floor(Math.random() * 6), Math.floor(Math.random() * 6)];
+        spinning = [true, true, true];
+        playClick(1100, 0.03, 14);
+        msgLbl.textContent = '▶で左からストップ！';
+      } else {
+        spinning[idx] = false;
+        playClick(1300 + idx * 120, 0.03, 14);
+        drawSlot();
+        if (idx === 2) {
+          const [a, b, c] = reels.map(i => SYMS[i]);
+          let win = 0;
+          if (a === '7' && b === '7' && c === '7') win = 500;
+          else if (a === '💎' && b === '💎' && c === '💎') win = 200;
+          else if (a === b && b === c) win = 100;
+          else if (a === b || b === c || a === c) win = 30;
+          if (win > 0) {
+            state.coins += win; saveState(); renderHUD();
+            playClick(1500, 0.08, [25, 35, 50]);
+            msgLbl.textContent = `🎉 WIN! +${win} COINS! ▶で次へ`;
+            showToast(`🎰 スロット当たり！ +${win} COINS!`);
+          } else {
+            msgLbl.textContent = 'ハズレ… ▶でもう1回 (20¥)';
+          }
+        }
+      }
+    }
+
+    function launchMode(m) {
+      mode = m;
+      clearInterval(loopId); loopId = null;
+      keys.left = false; keys.right = false;
+      document.querySelectorAll('#lcd-game-tabs .g-tab').forEach(t => t.classList.toggle('active', t.dataset.g === m));
+      if (m === 'snake') startSnake();
+      else if (m === 'breakout') startBreakout();
+      else if (m === 'invader') startInvader();
+      else if (m === 'slot') startSlot();
+    }
+
+    function setArcade(on) {
+      active = on;
+      view.classList.toggle('active', on);
+      if (on) launchMode(mode);
+      else { clearInterval(loopId); loopId = null; showToast('📟 音楽プレイヤー画面に戻りました'); }
+    }
+
+    toggleBtn.addEventListener('click', () => { playClick(1150, 0.025, 16); setArcade(!active); });
+    document.getElementById('lcd-game-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('.g-tab'); if (!btn) return;
+      playClick(1200, 0.02, 12); launchMode(btn.dataset.g);
+    });
+
+    // Hardware buttons control
+    function bindBtn(id, onDown, onUp) {
+      const el = document.getElementById(id); if (!el) return;
+      el.addEventListener('pointerdown', (e) => {
+        if (!active) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        if (onDown) onDown();
+      }, true);
+      el.addEventListener('pointerup', (e) => { if (!active) return; if (onUp) onUp(); }, true);
+      el.addEventListener('pointerleave', () => { if (active && onUp) onUp(); }, true);
+      el.addEventListener('click', (e) => { if (!active) return; e.stopImmediatePropagation(); e.preventDefault(); }, true);
+    }
+
+    bindBtn('btn-up', () => {
+      if (mode === 'snake' && sDir.y === 0) sNext = { x: 0, y: -1 };
+      else if (mode === 'invader') bullets.push({ x: shipX + 6, y: 102 });
+    });
+    bindBtn('btn-down', () => { if (mode === 'snake' && sDir.y === 0) sNext = { x: 0, y: 1 }; });
+    bindBtn('btn-prev', () => {
+      if (mode === 'snake' && sDir.x === 0) sNext = { x: -1, y: 0 };
+      else keys.left = true;
+    }, () => { keys.left = false; });
+    bindBtn('btn-next', () => {
+      if (mode === 'snake' && sDir.x === 0) sNext = { x: 1, y: 0 };
+      else keys.right = true;
+    }, () => { keys.right = false; });
+    bindBtn('btn-play', () => {
+      if (mode === 'slot') pressSlotAction();
+      else if (!loopId) launchMode(mode);
+    });
+
+    // Keyboard control
+    window.addEventListener('keydown', (e) => {
+      if (!active) return;
+      if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setArcade(false); return; }
+      if (e.code === 'ArrowLeft') { e.preventDefault(); e.stopImmediatePropagation(); if (mode === 'snake' && sDir.x === 0) sNext = { x: -1, y: 0 }; else keys.left = true; }
+      else if (e.code === 'ArrowRight') { e.preventDefault(); e.stopImmediatePropagation(); if (mode === 'snake' && sDir.x === 0) sNext = { x: 1, y: 0 }; else keys.right = true; }
+      else if (e.code === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); if (mode === 'snake' && sDir.y === 0) sNext = { x: 0, y: -1 }; else if (mode === 'invader') bullets.push({ x: shipX + 6, y: 102 }); }
+      else if (e.code === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); if (mode === 'snake' && sDir.y === 0) sNext = { x: 0, y: 1 }; }
+      else if (e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); if (mode === 'slot') pressSlotAction(); else if (!loopId) launchMode(mode); }
+    }, true);
+    window.addEventListener('keyup', (e) => {
+      if (!active) return;
+      if (e.code === 'ArrowLeft') keys.left = false;
+      if (e.code === 'ArrowRight') keys.right = false;
+    }, true);
+  })();
   requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
