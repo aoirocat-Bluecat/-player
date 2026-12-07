@@ -1076,6 +1076,93 @@
     opacity: 1; background: var(--lcd-fg); color: var(--lcd-bg); font-weight: 900;
   }
   #lcd-game-canvas { max-height: 94px; width: 220px; }
+/* HUD 8-Button Fit Adjustment */
+  .hud-bar { gap: 2px !important; padding-right: 8px !important; }
+  .hud-btn { width: 22px !important; height: 22px !important; min-width: 22px !important; font-size: 10px !important; }
+  @media (max-width: 480px) {
+    .hud-btn { width: 18px !important; height: 18px !important; min-width: 18px !important; font-size: 9px !important; }
+  }
+
+  /* Equipped Headphone Jack on Player Top */
+  .gear-jack-badge {
+    position: absolute; top: -15px; left: 26px; z-index: 5;
+    display: flex; align-items: center; gap: 4px;
+    background: #0f172a; border: 1.5px solid #38bdf8;
+    color: #e0f2fe; border-radius: 999px; padding: 2px 8px 2px 6px;
+    font-size: 10px; font-weight: 800; box-shadow: 0 3px 10px rgba(0,0,0,0.45);
+    pointer-events: none; white-space: nowrap;
+  }
+  .gear-jack-badge::after {
+    content: ''; position: absolute; bottom: -5px; left: 12px;
+    width: 4px; height: 5px; background: #94a3b8; border-radius: 0 0 2px 2px;
+  }
+  .gear-jack-badge.legend {
+    border-color: #fde047; color: #fef08a;
+    box-shadow: 0 0 12px rgba(253, 224, 71, 0.45);
+  }
+
+  /* LCD Companion Sprite (Beat-Mini) */
+  .lcd-pet-widget {
+    position: absolute; right: 6px; bottom: 26px; z-index: 4;
+    display: flex; flex-direction: column; align-items: center;
+    pointer-events: none; transition: transform 0.15s ease;
+  }
+  .lcd-pet-bubble {
+    font-size: 8px; font-weight: 900; font-family: ui-monospace, monospace;
+    background: var(--lcd-fg); color: var(--lcd-bg);
+    padding: 0 4px; border-radius: 4px; margin-bottom: 1px;
+    opacity: 0.9; letter-spacing: 0.3px;
+  }
+  .lcd-pet-svg { width: 28px; height: 28px; filter: drop-shadow(0 1px 0 rgba(0,0,0,0.35)); }
+  .lcd-pet-widget.dancing .lcd-pet-svg { animation: petBounce 0.48s infinite alternate ease-in-out; }
+  @keyframes petBounce {
+    0% { transform: translateY(0) scale(1, 1); }
+    100% { transform: translateY(-3px) scale(1.06, 0.94); }
+  }
+
+  /* Gear & Pet Modal UI */
+  .gp-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .gp-tab {
+    flex: 1; background: #0f172a; border: 1.5px solid #334155; color: #94a3b8;
+    border-radius: 9px; padding: 7px; font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .gp-tab.active { border-color: #38bdf8; color: #e0f2fe; background: rgba(56, 189, 248, 0.18); }
+  .gear-list { display: flex; flex-direction: column; gap: 7px; }
+  .gear-card {
+    display: flex; align-items: center; gap: 9px;
+    background: #0f172a; border: 1.5px solid #334155; border-radius: 10px; padding: 8px 10px;
+  }
+  .gear-card.equipped { border-color: #38bdf8; background: rgba(56, 189, 248, 0.1); }
+  .gear-ico { font-size: 22px; width: 30px; text-align: center; flex-shrink: 0; }
+  .gear-info { flex: 1; min-width: 0; }
+  .gear-name { font-size: 12px; font-weight: 800; color: #f8fafc; }
+  .gear-desc { font-size: 10px; color: #94a3b8; margin-top: 2px; line-height: 1.35; }
+  .gear-btn {
+    flex-shrink: 0; background: #1e293b; border: 1.5px solid #38bdf8; color: #e0f2fe;
+    border-radius: 8px; padding: 6px 9px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .gear-btn.buy { border-color: #fde047; color: #fef08a; }
+  .gear-btn.eq { background: #38bdf8; color: #0f172a; }
+  .gear-tune-box {
+    background: #1e293b; border: 1px solid #334155; border-radius: 10px;
+    padding: 9px 10px; margin-bottom: 9px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  /* Pet Stage Card */
+  .pet-stage {
+    background: #0f172a; border: 1.5px solid #334155; border-radius: 12px;
+    padding: 12px; text-align: center; margin-bottom: 10px;
+  }
+  .pet-stage-svg { width: 64px; height: 64px; margin: 2px auto 6px; animation: petBounce 0.65s infinite alternate ease-in-out; }
+  .pet-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .pet-stat { background: #1e293b; border-radius: 7px; padding: 5px; font-size: 10px; color: #cbd5e1; font-weight: 800; }
+  .pet-stat span { display: block; color: #38bdf8; font-size: 12px; font-family: ui-monospace, monospace; }
+  .pet-food-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .pet-food-btn {
+    background: #0f172a; border: 1.5px solid #334155; border-radius: 9px;
+    padding: 8px; text-align: left; cursor: pointer; color: #f8fafc;
+  }
+  .pet-food-btn:hover { border-color: #38bdf8; }
 </style>
 </head>
 <body>
@@ -1105,6 +1192,7 @@
 <button class="hud-btn" id="btn-open-eq5" title="5バンドEQ">🎚</button>
 <button class="hud-btn" id="btn-toggle-game" title="LCDミニゲーム">🕹</button>
       <button class="hud-btn" id="btn-open-report" title="再生統計レポート">📊</button>
+<button class="hud-btn" id="btn-open-gearpet" title="機材ガレージ＆相棒">🎧</button>
 <button class="hud-btn" id="btn-open-help" title="使い方ガイド">❓</button>
     </div>
   </div>
@@ -1604,6 +1692,30 @@
           <div class="rep-top-list" id="rep-top-list"></div>
         </div>
         <div class="guide-note">※曲ごとの再生回数はこのアップデート以降に再生した分から自動記録されます。</div>
+      </div>
+    </div>
+  </div>
+<!-- Gear Garage & Sound Companion Modal -->
+  <div class="modal-backdrop" id="gearpet-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>🎧 機材ガレージ ＆ 👾 相棒</h2>
+        <button type="button" class="modal-close" data-close="gearpet-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="gp-tabs">
+          <button type="button" class="gp-tab active" data-gpt="gear">🎧 イヤホン/ヘッドホン</button>
+          <button type="button" class="gp-tab" data-gpt="pet">👾 音の相棒育成</button>
+        </div>
+        <div id="gp-pane-gear">
+          <div class="gear-tune-box" id="gear-tune-box"></div>
+          <div class="gear-list" id="gear-list"></div>
+        </div>
+        <div id="gp-pane-pet" style="display:none;">
+          <div class="pet-stage" id="pet-stage-box"></div>
+          <div class="guide-sec-title" style="margin-bottom:6px;">🍽 コインで音素フードをあげる</div>
+          <div class="pet-food-grid" id="pet-food-grid"></div>
+        </div>
       </div>
     </div>
   </div>	
@@ -4546,6 +4658,268 @@ async function tryAutoRecoverFromSavedDir(tr) {
       if (e.code === 'ArrowLeft') keys.left = false;
       if (e.code === 'ArrowRight') keys.right = false;
     }, true);
+  })();
+// =========================================================
+  // Earphone/Headphone Garage & Sound Companion (Beat-Mini)
+  // =========================================================
+  (function initGearAndPet() {
+    const GEARS = [
+      { id: 'stock', icon: '🎧', name: '付属インナーイヤー', price: 0, bass: 0, treble: 0, coinMin: 0, desc: '標準フラット音質 / ボーナスなし' },
+      { id: 'bass_iem', icon: '🔌', name: '重低音カナル型 IEM', price: 300, bass: 5, treble: -1, coinMin: 10, desc: '低音+5dBブースト / 再生コイン +10/m' },
+      { id: 'retro_hp', icon: '📻', name: 'レトロ・スポンジヘッドホン', price: 800, bass: 2, treble: -4, coinMin: 18, desc: '温かいアナログ風音質 / 再生コイン +18/m' },
+      { id: 'sport_tws', icon: '⚡', name: 'ワイヤレス・スポーツ機', price: 1500, bass: 2, treble: 3, coinMin: 25, desc: 'キレのあるドンシャリ / 再生コイン +25/m' },
+      { id: 'studio_mon', icon: '🎛️', name: 'スタジオモニター密閉型', price: 3200, bass: 1, treble: 4, coinMin: 40, desc: '高解像度クリア音質 / 再生コイン +40/m' },
+      { id: 'anc_pro', icon: '🛡️', name: 'ノイキャン・フラグシップ', price: 6500, bass: 4, treble: 3, coinMin: 65, desc: '没入ディープサウンド / 再生コイン +65/m' },
+      { id: 'tube_planar', icon: '🔮', name: '真空管アンプ＋平面駆動機', price: 13000, bass: 5, treble: 5, coinMin: 100, desc: '芳醇な倍音サウンド / 再生コイン +100/m' },
+      { id: 'gold_legend', icon: '👑', name: '黄金のマスターモニター', price: 25000, bass: 6, treble: 6, coinMin: 160, desc: '究極ハイレゾ機 / 再生コイン +160/m', legend: true }
+    ];
+
+    let gearState = Store.get('syt_gear_state', { owned: ['stock'], equipped: 'stock', tuneLv: 1 });
+    if (!Array.isArray(gearState.owned)) gearState = { owned: ['stock'], equipped: 'stock', tuneLv: 1 };
+    function saveGear() { Store.set('syt_gear_state', gearState); }
+
+    // Audio filter chain hook for equipped headphones
+    let gearLowNode = null, gearHighNode = null;
+    if (typeof connectManualEqChain === 'function') {
+      const _origConnectEq = connectManualEqChain;
+      connectManualEqChain = function (ctx, inputNode, outputNode) {
+        gearLowNode = ctx.createBiquadFilter();
+        gearLowNode.type = 'lowshelf'; gearLowNode.frequency.value = 95;
+        gearHighNode = ctx.createBiquadFilter();
+        gearHighNode.type = 'highshelf'; gearHighNode.frequency.value = 6500;
+        inputNode.connect(gearLowNode);
+        gearLowNode.connect(gearHighNode);
+        applyGearAudioTone();
+        _origConnectEq(ctx, gearHighNode, outputNode);
+      };
+    }
+
+    function getActiveGear() {
+      return GEARS.find(g => g.id === gearState.equipped) || GEARS[0];
+    }
+
+    function applyGearAudioTone() {
+      const g = getActiveGear();
+      const mult = 1 + (gearState.tuneLv - 1) * 0.08;
+      if (gearLowNode) gearLowNode.gain.value = Math.round(g.bass * mult * 10) / 10;
+      if (gearHighNode) gearHighNode.gain.value = Math.round(g.treble * mult * 10) / 10;
+    }
+
+    // Mount headphone badge onto player body top
+    const charmEl = document.getElementById('charm-hang');
+    const bodyHost = (charmEl && charmEl.parentElement) || document.querySelector('.player-body, .player, .device, .chassis');
+    let jackBadge = null;
+    if (bodyHost) {
+      if (getComputedStyle(bodyHost).position === 'static') bodyHost.style.position = 'relative';
+      jackBadge = document.createElement('div');
+      jackBadge.className = 'gear-jack-badge';
+      bodyHost.appendChild(jackBadge);
+    }
+
+    function renderGearOnBody() {
+      if (!jackBadge) return;
+      const g = getActiveGear();
+      jackBadge.className = 'gear-jack-badge' + (g.legend ? ' legend' : '');
+      jackBadge.textContent = `${g.icon} ${g.name} Lv.${gearState.tuneLv}`;
+    }
+
+    // --- Sound Companion (Beat-Mini) ---
+    let pet = Store.get('syt_beat_pet', {
+      name: 'ビートミニ', exp: 0, hunger: 80, bass: 0, treble: 0, visible: true
+    });
+    function savePet() { Store.set('syt_beat_pet', pet); }
+
+    function getPetForm() {
+      const lv = Math.floor(pet.exp / 100) + 1;
+      if (lv >= 10) return { lv, stage: '最終進化', title: 'ハイレゾ・レジェンド', bonusMin: 35, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="5" y="1" width="6" height="2" fill="#fde047"/><rect x="3" y="4" width="10" height="8" fill="currentColor"/><rect x="1" y="5" width="2" height="5" fill="#fde047"/><rect x="13" y="5" width="2" height="5" fill="#fde047"/><rect x="5" y="6" width="2" height="2" fill="#090d16"/><rect x="9" y="6" width="2" height="2" fill="#090d16"/><rect x="6" y="10" width="4" height="1" fill="#fde047"/><rect x="4" y="13" width="3" height="2" fill="currentColor"/><rect x="9" y="13" width="3" height="2" fill="currentColor"/></svg>` };
+      if (lv >= 6) {
+        if (pet.bass >= pet.treble + 4) return { lv, stage: '進化形態', title: 'ベース・ゴーレム', bonusMin: 18, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="2" y="3" width="12" height="10" fill="currentColor"/><rect x="4" y="5" width="3" height="2" fill="#090d16"/><rect x="9" y="5" width="3" height="2" fill="#090d16"/><rect x="5" y="9" width="6" height="2" fill="#090d16"/><rect x="3" y="13" width="4" height="2" fill="currentColor"/><rect x="9" y="13" width="4" height="2" fill="currentColor"/></svg>` };
+        if (pet.treble >= pet.bass + 4) return { lv, stage: '進化形態', title: 'トレブル・フェアリー', bonusMin: 18, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="1" y="4" width="3" height="5" fill="currentColor" opacity="0.65"/><rect x="12" y="4" width="3" height="5" fill="currentColor" opacity="0.65"/><rect x="5" y="3" width="6" height="8" fill="currentColor"/><rect x="6" y="6" width="1" height="2" fill="#090d16"/><rect x="9" y="6" width="1" height="2" fill="#090d16"/><rect x="7" y="12" width="2" height="3" fill="currentColor"/></svg>` };
+        return { lv, stage: '進化形態', title: 'ウォーク・ボット', bonusMin: 18, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="7" y="1" width="2" height="2" fill="currentColor"/><rect x="3" y="3" width="10" height="9" fill="currentColor"/><rect x="5" y="5" width="6" height="3" fill="#090d16"/><rect x="6" y="6" width="1" height="1" fill="currentColor"/><rect x="9" y="6" width="1" height="1" fill="currentColor"/><rect x="5" y="13" width="2" height="2" fill="currentColor"/><rect x="9" y="13" width="2" height="2" fill="currentColor"/></svg>` };
+      }
+      if (lv >= 3) return { lv, stage: '成長期', title: 'ビート・ベビー', bonusMin: 8, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="4" y="3" width="8" height="2" fill="currentColor"/><rect x="2" y="5" width="2" height="4" fill="currentColor"/><rect x="12" y="5" width="2" height="4" fill="currentColor"/><rect x="4" y="5" width="8" height="7" fill="currentColor"/><rect x="6" y="7" width="1" height="2" fill="#090d16"/><rect x="9" y="7" width="1" height="2" fill="#090d16"/><rect x="5" y="12" width="2" height="2" fill="currentColor"/><rect x="9" y="12" width="2" height="2" fill="currentColor"/></svg>` };
+      return { lv, stage: 'タマゴ期', title: 'サウンド・シード', bonusMin: 0, svg: `<svg viewBox="0 0 16 16" class="lcd-pet-svg"><rect x="6" y="3" width="4" height="2" fill="currentColor"/><rect x="4" y="5" width="8" height="6" fill="currentColor"/><rect x="5" y="11" width="6" height="2" fill="currentColor"/><rect x="6" y="7" width="4" height="2" fill="#090d16"/></svg>` };
+    }
+
+    // Mount companion inside LCD
+    const lcdList = document.getElementById('lcd-list-view');
+    const lcdHost = lcdList && lcdList.parentElement;
+    let petWidget = null;
+    if (lcdHost) {
+      petWidget = document.createElement('div');
+      petWidget.className = 'lcd-pet-widget';
+      lcdHost.appendChild(petWidget);
+    }
+
+    function renderPetOnLCD() {
+      if (!petWidget) return;
+      if (!pet.visible) { petWidget.style.display = 'none'; return; }
+      petWidget.style.display = 'flex';
+      const f = getPetForm();
+      const isPlaying = !!(state && state.playing);
+      petWidget.classList.toggle('dancing', isPlaying);
+      const mood = pet.hunger < 25 ? 'ハラペコ' : (isPlaying ? '♪ノリノリ' : `Lv.${f.lv}`);
+      petWidget.innerHTML = `<div class="lcd-pet-bubble">${mood}</div>${f.svg}`;
+    }
+
+    // Passive coin bonus & pet growth every 60s of playback
+    setInterval(() => {
+      if (!state || !state.playing) { renderPetOnLCD(); return; }
+      const g = getActiveGear();
+      const f = getPetForm();
+      const gearBonus = Math.round(g.coinMin * (1 + (gearState.tuneLv - 1) * 0.15));
+      const totalExtra = gearBonus + f.bonusMin;
+      if (totalExtra > 0) {
+        state.coins += totalExtra;
+        saveState(); renderHUD();
+      }
+      pet.exp += 4;
+      pet.hunger = Math.max(0, pet.hunger - 2);
+      savePet();
+      renderPetOnLCD();
+    }, 60000);
+    setInterval(renderPetOnLCD, 2500);
+
+    // --- Modal Rendering ---
+    const FOODS = [
+      { id: 'note', name: '🎵 音の粒', price: 50, exp: 20, hun: 30, b: 0, t: 0, desc: '満腹+30 / EXP+20' },
+      { id: 'bass', name: '🔊 重低音コア', price: 150, exp: 40, hun: 20, b: 3, t: 0, desc: 'EXP+40 / BASS傾向+3' },
+      { id: 'treb', name: '✨ 高音クリスタル', price: 150, exp: 40, hun: 20, b: 0, t: 3, desc: 'EXP+40 / TREBLE傾向+3' },
+      { id: 'gold', name: '📀 黄金マスター盤', price: 500, exp: 130, hun: 100, b: 1, t: 1, desc: '満腹MAX / EXP+130！' }
+    ];
+
+    function renderGearPetModal() {
+      // Tune box
+      const tuneCost = gearState.tuneLv * 300;
+      const tuneBox = document.getElementById('gear-tune-box');
+      tuneBox.innerHTML = `
+        <div>
+          <div style="font-size:12px;font-weight:800;color:#f8fafc;">🔧 ケーブル＆アンプ強化 Lv.${gearState.tuneLv}/10</div>
+          <div style="font-size:10px;color:#94a3b8;">装備中機材の音質＆コインボーナスを底上げ</div>
+        </div>
+        <button type="button" class="gear-btn buy" id="btn-tune-up">${gearState.tuneLv >= 10 ? 'MAX' : `強化 ${tuneCost}¥`}</button>
+      `;
+      const tuneBtn = document.getElementById('btn-tune-up');
+      if (gearState.tuneLv >= 10) tuneBtn.disabled = true;
+      tuneBtn.addEventListener('click', () => {
+        if (gearState.tuneLv >= 10) return;
+        if (state.coins < tuneCost) { showToast(`コイン不足（必要: ${tuneCost} COINS）`); return; }
+        state.coins -= tuneCost; gearState.tuneLv++;
+        saveState(); saveGear(); renderHUD(); applyGearAudioTone(); renderGearOnBody(); renderGearPetModal();
+        playClick(1350, 0.04, 18);
+        showToast(`🔧 機材チューニング Lv.${gearState.tuneLv} に強化！`);
+      });
+
+      // Gear list
+      const listEl = document.getElementById('gear-list');
+      listEl.innerHTML = '';
+      GEARS.forEach(g => {
+        const owned = gearState.owned.includes(g.id);
+        const eq = gearState.equipped === g.id;
+        const row = document.createElement('div');
+        row.className = 'gear-card' + (eq ? ' equipped' : '');
+        row.innerHTML = `
+          <div class="gear-ico">${g.icon}</div>
+          <div class="gear-info">
+            <div class="gear-name">${g.name}</div>
+            <div class="gear-desc">${g.desc}</div>
+          </div>
+          <button type="button" class="gear-btn ${eq ? 'eq' : (owned ? '' : 'buy')}">${eq ? '装備中' : (owned ? '装着' : g.price + '¥')}</button>
+        `;
+        row.querySelector('button').addEventListener('click', () => {
+          if (eq) return;
+          if (!owned) {
+            if (state.coins < g.price) { showToast(`コイン不足（必要: ${g.price} COINS）`); return; }
+            state.coins -= g.price;
+            gearState.owned.push(g.id);
+            saveState(); renderHUD();
+            showToast(`🎧 「${g.name}」を購入＆装着！`);
+          } else {
+            showToast(`🎧 「${g.name}」に付け替えました`);
+          }
+          gearState.equipped = g.id;
+          saveGear(); applyGearAudioTone(); renderGearOnBody(); renderGearPetModal();
+          playClick(1250, 0.03, 15);
+        });
+        listEl.appendChild(row);
+      });
+
+      // Pet Stage
+      const f = getPetForm();
+      const stageBox = document.getElementById('pet-stage-box');
+      stageBox.innerHTML = `
+        <div style="font-size:10px;color:#38bdf8;font-weight:800;">${f.stage} / ${f.title}</div>
+        <div class="pet-stage-svg" style="color:#38bdf8;">${f.svg}</div>
+        <div style="display:flex;justify-content:center;align-items:center;gap:6px;">
+          <strong style="font-size:14px;color:#fff;">${escapeHtml(pet.name)}</strong>
+          <button type="button" class="mpl-act-btn" id="btn-pet-ren">✎改名</button>
+          <button type="button" class="mpl-act-btn" id="btn-pet-vis">${pet.visible ? 'LCD表示ON' : 'LCD表示OFF'}</button>
+        </div>
+        <div class="pet-bars">
+          <div class="pet-stat">LEVEL<span>Lv.${f.lv} (${pet.exp % 100}%)</span></div>
+          <div class="pet-stat">満腹度<span>${pet.hunger}%</span></div>
+          <div class="pet-stat">傾向/恩恵<span>B${pet.bass}:T${pet.treble} (+${f.bonusMin}¥/m)</span></div>
+        </div>
+      `;
+      document.getElementById('btn-pet-ren').addEventListener('click', () => {
+        const n = prompt('相棒の名前を入力', pet.name);
+        if (!n || !n.trim()) return;
+        pet.name = n.trim().slice(0, 12);
+        savePet(); renderGearPetModal();
+      });
+      document.getElementById('btn-pet-vis').addEventListener('click', () => {
+        pet.visible = !pet.visible;
+        savePet(); renderPetOnLCD(); renderGearPetModal();
+      });
+
+      // Pet Foods
+      const fGrid = document.getElementById('pet-food-grid');
+      fGrid.innerHTML = '';
+      FOODS.forEach(fd => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pet-food-btn';
+        btn.innerHTML = `
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
+            <span>${fd.name}</span><span style="color:#fde047;">${fd.price}¥</span>
+          </div>
+          <div style="font-size:9.5px;color:#94a3b8;margin-top:3px;">${fd.desc}</div>
+        `;
+        btn.addEventListener('click', () => {
+          if (state.coins < fd.price) { showToast(`コイン不足（必要: ${fd.price} COINS）`); return; }
+          const prevLv = getPetForm().lv;
+          state.coins -= fd.price;
+          pet.exp += fd.exp;
+          pet.hunger = Math.min(100, pet.hunger + fd.hun);
+          pet.bass += fd.b;
+          pet.treble += fd.t;
+          saveState(); savePet(); renderHUD(); renderPetOnLCD(); renderGearPetModal();
+          const newForm = getPetForm();
+          playClick(1400, 0.04, 16);
+          if (newForm.lv > prevLv) showToast(`🎉 ${pet.name}が Lv.${newForm.lv}「${newForm.title}」に成長！`);
+          else showToast(`🍽 ${fd.name}をあげた！`);
+        });
+        fGrid.appendChild(btn);
+      });
+    }
+
+    document.getElementById('btn-open-gearpet').addEventListener('click', () => {
+      playClick(1100, 0.025, 16);
+      renderGearPetModal();
+      document.getElementById('gearpet-modal').classList.add('open');
+    });
+
+    document.querySelectorAll('.gp-tab').forEach(t => t.addEventListener('click', () => {
+      playClick(1150, 0.02, 12);
+      document.querySelectorAll('.gp-tab').forEach(x => x.classList.remove('active'));
+      t.classList.add('active');
+      const isGear = t.dataset.gpt === 'gear';
+      document.getElementById('gp-pane-gear').style.display = isGear ? '' : 'none';
+      document.getElementById('gp-pane-pet').style.display = isGear ? 'none' : '';
+    }));
+
+    renderGearOnBody();
+    renderPetOnLCD();
   })();
   requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
