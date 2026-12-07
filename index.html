@@ -1163,6 +1163,93 @@
     padding: 8px; text-align: left; cursor: pointer; color: #f8fafc;
   }
   .pet-food-btn:hover { border-color: #38bdf8; }
+/* Large HUD Buttons & App Hub Modal */
+  .hud-bar { gap: 6px !important; padding: 8px 10px !important; }
+  .hud-actions { gap: 6px !important; }
+  .hud-btn {
+    width: 34px !important;
+    height: 34px !important;
+    min-width: 34px !important;
+    font-size: 16px !important;
+    border-radius: 10px !important;
+  }
+  @media (max-width: 480px) {
+    .hud-btn {
+      width: 32px !important;
+      height: 32px !important;
+      min-width: 32px !important;
+      font-size: 15px !important;
+    }
+  }
+
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .hub-item-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1e293b;
+    border: 1.5px solid #334155;
+    border-radius: 12px;
+    padding: 12px 10px;
+    color: #f8fafc;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.08s;
+  }
+  .hub-item-btn:active { transform: scale(0.96); border-color: #38bdf8; }
+  .hub-ico { font-size: 22px; flex-shrink: 0; }
+  .hub-lbl { font-size: 12px; font-weight: 800; line-height: 1.25; }
+  .hub-sub { font-size: 9.5px; color: #94a3b8; margin-top: 2px; }
+/* Mobile-First Large HUD (iPhone SE 375px / iPhone 16 393px Ready) */
+  .hud-bar { gap: 6px !important; padding: 8px 10px !important; }
+  .hud-actions { gap: 6px !important; flex-shrink: 0 !important; }
+  .hud-btn {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    font-size: 17px !important;
+    border-radius: 10px !important;
+  }
+  @media (max-width: 420px) {
+    .hud-bar { gap: 4px !important; padding: 7px 8px !important; }
+    .hud-stat { gap: 4px !important; }
+    .coin-badge, .time-badge { width: 22px !important; height: 22px !important; font-size: 11px !important; }
+    .hud-actions { gap: 5px !important; }
+    .hud-btn {
+      width: 35px !important;
+      height: 35px !important;
+      min-width: 35px !important;
+      font-size: 16px !important;
+    }
+  }
+
+  /* 2-Column Feature Hub Modal */
+  .hub-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
+  }
+  .hub-item-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #1e293b;
+    border: 1.5px solid #334155;
+    border-radius: 12px;
+    padding: 13px 10px;
+    color: #f8fafc;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.08s;
+  }
+  .hub-item-btn:active { transform: scale(0.96); border-color: #38bdf8; }
+  .hub-ico { font-size: 22px; flex-shrink: 0; }
+  .hub-lbl { font-size: 12px; font-weight: 800; line-height: 1.25; }
+  .hub-sub { font-size: 9.5px; color: #94a3b8; margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -1185,17 +1272,20 @@
       </div>
     </div>
     <div class="hud-actions">
-      <button class="hud-btn" id="btn-sound" title="クリック音">🔊</button>
-      <button class="hud-btn" id="btn-open-skins" title="スキン・ショップ">🛍</button>
-      <button class="hud-btn" id="btn-open-sync" title="他デバイスとデータ共有">☁</button>
-      <button class="hud-btn" id="btn-open-ach" title="実績">🏆</button>
-<button class="hud-btn" id="btn-open-eq5" title="5バンドEQ">🎚</button>
-<button class="hud-btn" id="btn-toggle-game" title="LCDミニゲーム">🕹</button>
-      <button class="hud-btn" id="btn-open-report" title="再生統計レポート">📊</button>
-<button class="hud-btn" id="btn-open-gearpet" title="機材ガレージ＆相棒">🎧</button>
-<button class="hud-btn" id="btn-open-help" title="使い方ガイド">❓</button>
+     <button class="hud-btn" id="btn-open-skins" title="スキン・ショップ">🛍</button>
+      <button class="hud-btn" id="btn-open-gearpet" title="機材ガレージ＆相棒">🎧</button>
+      <button class="hud-btn" id="btn-open-hub" title="メニュー">⚙️</button>
+      <!-- 裏で連携する既存ボタン -->
+      <button class="hud-btn" id="btn-sound" style="display:none;">🔊</button>
+      <button class="hud-btn" id="btn-open-sync" style="display:none;">☁</button>
+      <button class="hud-btn" id="btn-open-ach" style="display:none;">🏆</button>
+      <button class="hud-btn" id="btn-open-eq5" style="display:none;">🎚</button>
+      <button class="hud-btn" id="btn-toggle-game" style="display:none;">🕹</button>
+      <button class="hud-btn" id="btn-open-report" style="display:none;">📊</button>
+      <button class="hud-btn" id="btn-open-help" style="display:none;">❓</button>
     </div>
-  </div>
+    </div>
+ 
 
   <!-- MP3 Hardware Unit -->
   <div class="player-wrap">
@@ -1719,6 +1809,48 @@
       </div>
     </div>
   </div>	
+<!-- App Feature Hub Modal -->
+  <div class="modal-backdrop" id="hub-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>⚙️ メニュー・機能一覧</h2>
+        <button type="button" class="modal-close" data-close="hub-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="hub-grid">
+          <button type="button" class="hub-item-btn" data-hub-target="btn-toggle-game">
+            <span class="hub-ico">🕹</span>
+            <div><div class="hub-lbl">ミニゲーム</div><div class="hub-sub">LCDアーケード4種</div></div>
+          </button>
+          <button type="button" class="hub-item-btn" data-hub-target="btn-open-eq5">
+            <span class="hub-ico">🎚</span>
+            <div><div class="hub-lbl">5バンドEQ</div><div class="hub-sub">音質イコライザー</div></div>
+          </button>
+          <button type="button" class="hub-item-btn" data-hub-target="btn-open-ach">
+            <span class="hub-ico">🏆</span>
+            <div><div class="hub-lbl">実績</div><div class="hub-sub">報酬コイン受取</div></div>
+          </button>
+          <button type="button" class="hub-item-btn" data-hub-target="btn-open-report">
+            <span class="hub-ico">📊</span>
+            <div><div class="hub-lbl">再生統計</div><div class="hub-sub">よく聴く曲TOP5</div></div>
+          </button>
+          <button type="button" class="hub-item-btn" data-hub-target="btn-open-sync">
+            <span class="hub-ico">☁</span>
+            <div><div class="hub-lbl">データ共有</div><div class="hub-sub">他端末へ転送/保存</div></div>
+          </button>
+          <button type="button" class="hub-item-btn" id="hub-sound-btn">
+            <span class="hub-ico" id="hub-sound-ico">🔊</span>
+            <div><div class="hub-lbl">クリック音</div><div class="hub-sub" id="hub-sound-sub">現在: ON</div></div>
+          </button>
+          <button type="button" class="hub-item-btn" data-hub-target="btn-open-help" style="grid-column: 1 / -1;">
+            <span class="hub-ico">❓</span>
+            <div><div class="hub-lbl">使い方ガイド</div><div class="hub-sub">長押し操作や各機能の説明</div></div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+  
   <div class="toast" id="toast"></div>
   <audio id="local-audio" preload="metadata"></audio>
 <script>
@@ -4939,9 +5071,51 @@ async function tryAutoRecoverFromSavedDir(tr) {
       document.getElementById('gp-pane-pet').style.display = isGear ? 'none' : '';
     }));
 
-    renderGearOnBody();
+renderGearOnBody();
     renderPetOnLCD();
-  })(); requestPersistentStorage();
+  })();
+
+  // =========================================================
+  // App Hub Launcher
+  // =========================================================
+  (function initHubLauncher() {
+    const hubModal = document.getElementById('hub-modal');
+    const openBtn = document.getElementById('btn-open-hub');
+    if (!hubModal || !openBtn) return;
+
+    function syncHubSoundLabel() {
+      const ico = document.getElementById('hub-sound-ico');
+      const sub = document.getElementById('hub-sound-sub');
+      if (ico) ico.textContent = state.soundFx ? '🔊' : '🔇';
+      if (sub) sub.textContent = state.soundFx ? '現在: ON' : '現在: OFF';
+    }
+
+    openBtn.addEventListener('click', () => {
+      playClick(1100, 0.025, 16);
+      syncHubSoundLabel();
+      hubModal.classList.add('open');
+    });
+
+    hubModal.querySelectorAll('[data-hub-target]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetId = btn.dataset.hubTarget;
+        hubModal.classList.remove('open');
+        const targetEl = document.getElementById(targetId);
+        if (targetEl) targetEl.click();
+      });
+    });
+
+    const hubSoundBtn = document.getElementById('hub-sound-btn');
+    if (hubSoundBtn) {
+      hubSoundBtn.addEventListener('click', () => {
+        const origSound = document.getElementById('btn-sound');
+        if (origSound) origSound.click();
+        syncHubSoundLabel();
+      });
+    }
+  })();
+
+  requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
   applySkin(state.equipped);
