@@ -5181,20 +5181,75 @@ renderGearOnBody();
       );
     }
 
+   function extractCurrentTrackInfo() {
+      const candidates = [];
+      if (typeof currentTrack !== 'undefined' && currentTrack) candidates.push(currentTrack);
+      if (typeof activeTrack !== 'undefined' && activeTrack) candidates.push(activeTrack);
+      if (typeof nowPlaying !== 'undefined' && nowPlaying) candidates.push(nowPlaying);
+      if (typeof state !== 'undefined' && state) {
+        if (state.currentTrack) candidates.push(state.currentTrack);
+        if (state.track) candidates.push(state.track);
+        if (Array.isArray(state.tracks) && typeof state.currentIndex === 'number') {
+          candidates.push(state.tracks[state.currentIndex]);
+        }
+        if (Array.isArray(state.playlist) && typeof state.currentIndex === 'number') {
+          candidates.push(state.playlist[state.currentIndex]);
+        }
+      }
+
+      for (const item of candidates) {
+        if (!item) continue;
+        const t = item.title || item.name || item.trackName || item.label || '';
+        const a = item.artist || item.channel || item.author || item.source || item.type || '';
+        if (String(t).trim()) {
+          return {
+            title: String(t).trim(),
+            artist: String(a || 'SONIC-YT').trim()
+          };
+        }
+      }
+
+      const titleSelectors = [
+        '#trackTitle', '#nowPlayingTitle', '#lcdTitle',
+        '.track-title', '.now-playing-title', '.lcd-title', '.lcd-track',
+        '[data-track-title]', '[data-now-playing]'
+      ];
+      const artistSelectors = [
+        '#trackArtist', '#nowPlayingArtist', '#lcdArtist',
+        '.track-artist', '.now-playing-artist', '.lcd-artist', '.lcd-sub',
+        '[data-track-artist]'
+      ];
+
+      let domTitle = '';
+      for (const sel of titleSelectors) {
+        const el = document.querySelector(sel);
+        const txt = el && el.textContent ? el.textContent.trim() : '';
+        if (txt && txt !== 'SONIC-YT' && txt !== '---' && txt !== 'NO TRACK') {
+          domTitle = txt;
+          break;
+        }
+      }
+
+      let domArtist = '';
+      for (const sel of artistSelectors) {
+        const el = document.querySelector(sel);
+        const txt = el && el.textContent ? el.textContent.trim() : '';
+        if (txt && txt !== 'Portable MP3 Player') {
+          domArtist = txt;
+          break;
+        }
+      }
+
+      return {
+        title: domTitle || 'SONIC-YT',
+        artist: domArtist || 'Portable MP3 Player'
+      };
+    }
+
     function syncMediaSessionMetadata() {
       if (!('mediaSession' in navigator)) return;
 
-      const titleEl = document.querySelector('#trackTitle, .track-title, .lcd-title');
-      const artistEl = document.querySelector('#trackArtist, .track-artist, .lcd-artist');
-      const title =
-        (typeof currentTrack !== 'undefined' && currentTrack && (currentTrack.title || currentTrack.name)) ||
-        (titleEl && titleEl.textContent && titleEl.textContent.trim()) ||
-        'SONIC-YT';
-      const artist =
-        (typeof currentTrack !== 'undefined' && currentTrack && (currentTrack.artist || currentTrack.source)) ||
-        (artistEl && artistEl.textContent && artistEl.textContent.trim()) ||
-        'Portable MP3 Player';
-
+      const info = extractCurrentTrackInfo();
       const artwork = [
         { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
         { src: './icon-512.png', sizes: '512x512', type: 'image/png' }
@@ -5202,8 +5257,8 @@ renderGearOnBody();
 
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
-          title,
-          artist,
+          title: info.title,
+          artist: info.artist,
           album: 'SONIC-YT',
           artwork
         });
@@ -5311,6 +5366,7 @@ renderGearOnBody();
     });
 
     bindMediaSessionActions();
+    setInterval(syncMediaSessionMetadata, 1500);
     syncMediaSessionMetadata();
   })();
   requestPersistentStorage();
