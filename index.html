@@ -5166,6 +5166,9 @@ renderGearOnBody();
       head.insertBefore(backBtn, closeBtn);
     });
   })();
+    if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
   requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
@@ -5179,8 +5182,6 @@ renderGearOnBody();
   updateVibrateUI();
 })();
 </script>
-  if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+
 </body>
 </html>
