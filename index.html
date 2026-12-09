@@ -5169,6 +5169,150 @@ renderGearOnBody();
     if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
+  // =========================================================
+  // App Lifecycle, MediaSession & Resume Care for SONIC-YT
+  // =========================================================
+  (function initAppLifecycleAndMediaSession() {
+    function getPrimaryAudioElement() {
+      return (
+        document.querySelector('audio#audioPlayer, audio#player, audio') ||
+        (typeof audioEl !== 'undefined' ? audioEl : null) ||
+        null
+      );
+    }
+
+    function syncMediaSessionMetadata() {
+      if (!('mediaSession' in navigator)) return;
+
+      const titleEl = document.querySelector('#trackTitle, .track-title, .lcd-title');
+      const artistEl = document.querySelector('#trackArtist, .track-artist, .lcd-artist');
+      const title =
+        (typeof currentTrack !== 'undefined' && currentTrack && (currentTrack.title || currentTrack.name)) ||
+        (titleEl && titleEl.textContent && titleEl.textContent.trim()) ||
+        'SONIC-YT';
+      const artist =
+        (typeof currentTrack !== 'undefined' && currentTrack && (currentTrack.artist || currentTrack.source)) ||
+        (artistEl && artistEl.textContent && artistEl.textContent.trim()) ||
+        'Portable MP3 Player';
+
+      const artwork = [
+        { src: './icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: './icon-512.png', sizes: '512x512', type: 'image/png' }
+      ];
+
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title,
+          artist,
+          album: 'SONIC-YT',
+          artwork
+        });
+      } catch (_) {}
+
+      const audio = getPrimaryAudioElement();
+      if (audio) {
+        try {
+          navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+        } catch (_) {}
+      }
+    }
+
+    function bindMediaSessionActions() {
+      if (!('mediaSession' in navigator)) return;
+
+      const safeSetHandler = (action, handler) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, handler);
+        } catch (_) {}
+      };
+
+      safeSetHandler('play', () => {
+        const audio = getPrimaryAudioElement();
+        if (typeof togglePlay === 'function' && audio && audio.paused) {
+          togglePlay();
+        } else if (audio) {
+          audio.play().catch(() => {});
+        }
+        syncMediaSessionMetadata();
+      });
+
+      safeSetHandler('pause', () => {
+        const audio = getPrimaryAudioElement();
+        if (typeof togglePlay === 'function' && audio && !audio.paused) {
+          togglePlay();
+        } else if (audio) {
+          audio.pause();
+        }
+        syncMediaSessionMetadata();
+      });
+
+      safeSetHandler('previoustrack', () => {
+        if (typeof prevTrack === 'function') prevTrack();
+        else if (typeof playPrev === 'function') playPrev();
+        syncMediaSessionMetadata();
+      });
+
+      safeSetHandler('nexttrack', () => {
+        if (typeof nextTrack === 'function') nextTrack();
+        else if (typeof playNext === 'function') playNext();
+        syncMediaSessionMetadata();
+      });
+
+      safeSetHandler('seekto', (details) => {
+        const audio = getPrimaryAudioElement();
+        if (!audio || typeof details.seekTime !== 'number') return;
+        if (details.fastSeek && typeof audio.fastSeek === 'function') {
+          audio.fastSeek(details.seekTime);
+        } else {
+          audio.currentTime = details.seekTime;
+        }
+        syncMediaSessionMetadata();
+      });
+    }
+
+    function recoverUiAndAudioOnResume() {
+      // 画面復帰時に Web Audio の suspended 状態を復帰し、UIを再描画する
+      try {
+        if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      } catch (_) {}
+
+      try {
+        if (typeof renderHUD === 'function') renderHUD();
+        if (typeof renderLCD === 'function') renderLCD();
+        if (typeof renderPlaylistUI === 'function') renderPlaylistUI();
+        if (typeof updateLcdViewMode === 'function') updateLcdViewMode();
+      } catch (_) {}
+
+      syncMediaSessionMetadata();
+    }
+
+    // オーディオ状態変化とメディアセッションを同期
+    document.addEventListener('play', syncMediaSessionMetadata, true);
+    document.addEventListener('pause', syncMediaSessionMetadata, true);
+    document.addEventListener('loadedmetadata', syncMediaSessionMetadata, true);
+
+    // アプリ復帰・画面ロック解除・pageshow 時のケア
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        recoverUiAndAudioOnResume();
+      }
+    });
+
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) {
+        recoverUiAndAudioOnResume();
+      }
+    });
+
+    window.addEventListener('focus', () => {
+      syncMediaSessionMetadata();
+    });
+
+    bindMediaSessionActions();
+    syncMediaSessionMetadata();
+  })();
   requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
