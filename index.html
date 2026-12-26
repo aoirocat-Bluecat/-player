@@ -965,6 +965,23 @@
   .mpl-act-btn:hover { border-color: #38bdf8; color: #fff; }
 
   /* 5-Band Manual EQ Modal */
+.eq-mode-tabs {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px;
+  }
+  .eq-mode-btn {
+    background: #0f172a; border: 1.5px solid #334155; color: #94a3b8;
+    border-radius: 8px; padding: 6px 2px; font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .eq-mode-btn.active {
+    border-color: #38bdf8; color: #e0f2fe; background: rgba(56, 189, 248, 0.2);
+  }
+  .eq5-wrap.cols-3 { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .eq5-wrap.cols-5 { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .eq5-wrap.cols-7 { grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 12px 4px 10px; }
+  .eq5-wrap.cols-10 { grid-template-columns: repeat(10, 1fr); gap: 2px; padding: 12px 3px 10px; }
+  .eq5-wrap.cols-7 .eq5-freq, .eq5-wrap.cols-10 .eq5-freq { font-size: 8.5px; }
+  .eq5-wrap.cols-7 .eq5-val, .eq5-wrap.cols-10 .eq5-val { font-size: 8.5px; }
+  .eq5-wrap.cols-10 .eq5-slider { width: 18px; }
   .eq5-wrap {
     display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
     background: #0f172a; border: 1px solid #334155; border-radius: 12px;
@@ -1769,15 +1786,21 @@
       </div>
     </div>
   </div>
-<!-- 5-Band Manual EQ Modal -->
+<!-- Multi-Band Manual EQ Modal -->
   <div class="modal-backdrop" id="eq5-modal">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>🎚 手動5バンドEQ</h2>
+        <h2>🎚 手動グラフィックEQ</h2>
         <button type="button" class="modal-close" data-close="eq5-modal">✕</button>
       </div>
       <div class="modal-body">
-        <div class="eq5-wrap" id="eq5-sliders"></div>
+        <div class="eq-mode-tabs" id="eq-mode-tabs">
+          <button type="button" class="eq-mode-btn" data-eqm="3">3バンド</button>
+          <button type="button" class="eq-mode-btn active" data-eqm="5">5バンド</button>
+          <button type="button" class="eq-mode-btn" data-eqm="7">7バンド</button>
+          <button type="button" class="eq-mode-btn" data-eqm="10">10バンド</button>
+        </div>
+        <div class="eq5-wrap cols-5" id="eq5-sliders"></div>
         <div class="eq5-presets">
           <button type="button" class="eq5-preset-btn" data-eqp="flat">フラット</button>
           <button type="button" class="eq5-preset-btn" data-eqp="bass">重低音</button>
@@ -1785,7 +1808,7 @@
           <button type="button" class="eq5-preset-btn" data-eqp="rock">ロック</button>
           <button type="button" class="eq5-preset-btn" data-eqp="night">深夜</button>
         </div>
-        <div class="guide-note">※ローカル音声ファイル再生中にリアルタイムで音質が変化します（ショップのDSPと併用可能）。設定は自動保存されます。</div>
+        <div class="guide-note">※バンド数ごとに設定は自動保存されます。ローカル音声再生中にリアルタイムで音質が変化します（ショップのDSPと併用可能）。</div>
       </div>
     </div>
   </div>
@@ -4276,50 +4299,144 @@ document.getElementById('seek-bar').addEventListener('click', () => {
     showToast(`🗑 「${cur.name}」を削除しました`);
   });
 
-  // 5-Band Manual EQ
-  const EQ5_BANDS = [
-    { freq: 60, label: '60Hz', type: 'lowshelf' },
-    { freq: 230, label: '230Hz', type: 'peaking' },
-    { freq: 910, label: '910Hz', type: 'peaking' },
-    { freq: 3600, label: '3.6kHz', type: 'peaking' },
-    { freq: 14000, label: '14kHz', type: 'highshelf' }
-  ];
-  const EQ5_PRESETS = {
-    flat: [0, 0, 0, 0, 0],
-    bass: [8, 5, 0, 1, 2],
-    vocal: [-2, 1, 5, 4, 1],
-    rock: [5, 2, -1, 4, 6],
-    night: [-5, 1, 2, -2, -4]
+  // Multi-Band Manual EQ (3 / 5 / 7 / 10 Band)
+  const EQ_MODES = {
+    3: {
+      bands: [
+        { freq: 100, label: 'LOW', type: 'lowshelf' },
+        { freq: 1000, label: 'MID', type: 'peaking' },
+        { freq: 8000, label: 'HIGH', type: 'highshelf' }
+      ],
+      presets: {
+        flat: [0, 0, 0],
+        bass: [8, 0, 1],
+        vocal: [-2, 5, 2],
+        rock: [5, -1, 5],
+        night: [-5, 2, -4]
+      }
+    },
+    5: {
+      bands: [
+        { freq: 60, label: '60Hz', type: 'lowshelf' },
+        { freq: 230, label: '230Hz', type: 'peaking' },
+        { freq: 910, label: '910Hz', type: 'peaking' },
+        { freq: 3600, label: '3.6kHz', type: 'peaking' },
+        { freq: 14000, label: '14kHz', type: 'highshelf' }
+      ],
+      presets: {
+        flat: [0, 0, 0, 0, 0],
+        bass: [8, 5, 0, 1, 2],
+        vocal: [-2, 1, 5, 4, 1],
+        rock: [5, 2, -1, 4, 6],
+        night: [-5, 1, 2, -2, -4]
+      }
+    },
+    7: {
+      bands: [
+        { freq: 63, label: '63', type: 'lowshelf' },
+        { freq: 160, label: '160', type: 'peaking' },
+        { freq: 400, label: '400', type: 'peaking' },
+        { freq: 1000, label: '1k', type: 'peaking' },
+        { freq: 2500, label: '2.5k', type: 'peaking' },
+        { freq: 6300, label: '6.3k', type: 'peaking' },
+        { freq: 16000, label: '16k', type: 'highshelf' }
+      ],
+      presets: {
+        flat: [0, 0, 0, 0, 0, 0, 0],
+        bass: [9, 6, 2, 0, 0, 1, 2],
+        vocal: [-3, -1, 1, 4, 5, 3, 1],
+        rock: [6, 4, 0, -2, 2, 5, 6],
+        night: [-6, -3, 1, 2, 1, -2, -5]
+      }
+    },
+    10: {
+      bands: [
+        { freq: 31, label: '31', type: 'lowshelf' },
+        { freq: 62, label: '62', type: 'peaking' },
+        { freq: 125, label: '125', type: 'peaking' },
+        { freq: 250, label: '250', type: 'peaking' },
+        { freq: 500, label: '500', type: 'peaking' },
+        { freq: 1000, label: '1k', type: 'peaking' },
+        { freq: 2000, label: '2k', type: 'peaking' },
+        { freq: 4000, label: '4k', type: 'peaking' },
+        { freq: 8000, label: '8k', type: 'peaking' },
+        { freq: 16000, label: '16k', type: 'highshelf' }
+      ],
+      presets: {
+        flat: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        bass: [9, 8, 6, 3, 1, 0, 0, 0, 1, 2],
+        vocal: [-3, -2, -1, 0, 2, 4, 5, 4, 2, 1],
+        rock: [6, 5, 3, 0, -2, -2, 1, 4, 6, 6],
+        night: [-6, -5, -3, 0, 2, 2, 1, -1, -3, -5]
+      }
+    }
   };
-  let eq5Gains = Store.get('syt_eq5_gains', [0, 0, 0, 0, 0]);
-  if (!Array.isArray(eq5Gains) || eq5Gains.length !== 5) eq5Gains = [0, 0, 0, 0, 0];
-  let eq5Nodes = [];
 
+  let eqMode = Number(Store.get('syt_eq_mode', 5));
+  if (!EQ_MODES[eqMode]) eqMode = 5;
+
+  let eqAllGains = Store.get('syt_eq_all_gains', null);
+  if (!eqAllGains || typeof eqAllGains !== 'object') {
+    const legacy5 = Store.get('syt_eq5_gains', [0, 0, 0, 0, 0]);
+    eqAllGains = {
+      3: [0, 0, 0],
+      5: Array.isArray(legacy5) && legacy5.length === 5 ? legacy5 : [0, 0, 0, 0, 0],
+      7: [0, 0, 0, 0, 0, 0, 0],
+      10: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    };
+  }
+  [3, 5, 7, 10].forEach(m => {
+    if (!Array.isArray(eqAllGains[m]) || eqAllGains[m].length !== m) eqAllGains[m] = new Array(m).fill(0);
+  });
+
+  let eq5Nodes = [];
   function connectManualEqChain(ctx, inputNode, outputNode) {
-    eq5Nodes = EQ5_BANDS.map((b, i) => {
+    eq5Nodes = Array.from({ length: 10 }, () => {
       const f = ctx.createBiquadFilter();
-      f.type = b.type;
-      f.frequency.value = b.freq;
-      if (b.type === 'peaking') f.Q.value = 1.1;
-      f.gain.value = eq5Gains[i] || 0;
+      f.type = 'peaking';
+      f.frequency.value = 1000;
+      f.Q.value = 1.1;
+      f.gain.value = 0;
       return f;
     });
     let prev = inputNode;
     eq5Nodes.forEach(node => { prev.connect(node); prev = node; });
     prev.connect(outputNode);
+    applyManualEqGains();
   }
 
   function applyManualEqGains() {
-    eq5Nodes.forEach((node, i) => { node.gain.value = eq5Gains[i] || 0; });
-    Store.set('syt_eq5_gains', eq5Gains);
+    const conf = EQ_MODES[eqMode];
+    const gains = eqAllGains[eqMode];
+    const qVal = eqMode === 10 ? 1.4 : eqMode === 7 ? 1.2 : 1.0;
+    eq5Nodes.forEach((node, i) => {
+      if (i < conf.bands.length) {
+        const b = conf.bands[i];
+        node.type = b.type;
+        node.frequency.value = b.freq;
+        node.Q.value = qVal;
+        node.gain.value = gains[i] || 0;
+      } else {
+        node.gain.value = 0;
+      }
+    });
+    Store.set('syt_eq_mode', eqMode);
+    Store.set('syt_eq_all_gains', eqAllGains);
+    Store.set('syt_eq5_gains', eqAllGains[5]);
   }
 
   function renderEq5Modal() {
     const box = document.getElementById('eq5-sliders');
     if (!box) return;
+    const conf = EQ_MODES[eqMode];
+    const gains = eqAllGains[eqMode];
+    document.querySelectorAll('#eq-mode-tabs .eq-mode-btn').forEach(b => {
+      b.classList.toggle('active', Number(b.dataset.eqm) === eqMode);
+    });
+    box.className = `eq5-wrap cols-${eqMode}`;
     box.innerHTML = '';
-    EQ5_BANDS.forEach((b, i) => {
-      const val = eq5Gains[i] || 0;
+    conf.bands.forEach((b, i) => {
+      const val = gains[i] || 0;
       const col = document.createElement('div');
       col.className = 'eq5-col';
       col.innerHTML = `
@@ -4329,13 +4446,25 @@ document.getElementById('seek-bar').addEventListener('click', () => {
       `;
       col.querySelector('input').addEventListener('input', (e) => {
         const g = Number(e.target.value);
-        eq5Gains[i] = g;
+        eqAllGains[eqMode][i] = g;
         document.getElementById(`eq5-v-${i}`).textContent = (g > 0 ? '+' + g : g) + 'dB';
         applyManualEqGains();
       });
       box.appendChild(col);
     });
   }
+
+  document.getElementById('eq-mode-tabs').addEventListener('click', (e) => {
+    const btn = e.target.closest('.eq-mode-btn');
+    if (!btn) return;
+    const nextMode = Number(btn.dataset.eqm);
+    if (!EQ_MODES[nextMode] || nextMode === eqMode) return;
+    eqMode = nextMode;
+    playClick(1150, 0.025, 14);
+    applyManualEqGains();
+    renderEq5Modal();
+    showToast(`🎚 EQモードを ${eqMode}バンド に切り替えました`);
+  });
 
   document.getElementById('btn-open-eq5').addEventListener('click', () => {
     playClick(1050, 0.025, 16);
@@ -4344,16 +4473,14 @@ document.getElementById('seek-bar').addEventListener('click', () => {
   });
 
   document.querySelectorAll('.eq5-preset-btn').forEach(btn => btn.addEventListener('click', () => {
-    const p = EQ5_PRESETS[btn.dataset.eqp];
+    const p = EQ_MODES[eqMode].presets[btn.dataset.eqp];
     if (!p) return;
     playClick(1180, 0.025, 14);
-    eq5Gains = [...p];
+    eqAllGains[eqMode] = [...p];
     applyManualEqGains();
     renderEq5Modal();
-    showToast(`🎚 EQプリセット「${btn.textContent}」を適用`);
+    showToast(`🎚 ${eqMode}バンドEQ「${btn.textContent}」を適用`);
   }));
-
-  renderMultiPlaylistBar();
 // =========================================================
   // LCD Mini Game (Snake) & Play Statistics Report
   // =========================================================
