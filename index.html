@@ -576,7 +576,7 @@
     display: flex; justify-content: space-between; align-items: center;
     font-size: 11px; color: #94a3b8; padding-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.08);
   }
-  .res-close { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; padding: 2px 6px; }
+.res-close { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; padding: 2px 6px; }
   .res-item { display: flex; align-items: center; gap: 8px; background: rgba(30, 41, 59, 0.78); padding: 7px 8px; border-radius: 9px; }
   .res-thumb { width: 44px; height: 32px; border-radius: 5px; object-fit: cover; background: #1e293b; flex-shrink: 0; }
   .res-info { flex: 1; min-width: 0; }
@@ -1557,8 +1557,7 @@
     </div>
     <div class="playlist-box" id="playlist-box"></div>
   </div>
-
-  <!-- Skins / Gacha / Shop Modal -->
+<!-- Skins / Gacha / Shop Modal -->
   <div class="modal-backdrop" id="skins-modal">
     <div class="modal-card">
       <div class="modal-head">
@@ -1900,9 +1899,7 @@
       try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {}
     }
   };
-
-          
-  // =========================================================
+// =========================================================
   // Resilient IndexedDB Storage
   // =========================================================
   const localBlobCache = new Map();
@@ -2264,6 +2261,8 @@ async function tryAutoRecoverFromSavedDir(tr) {
     dispUsed: Store.get('syt_disp', false),
     playlist: loadedPlaylist,
     idx: Store.get('syt_idx', 0),
+    resumeKey: Store.get('syt_resume_key', ''),
+    resumeSec: Store.get('syt_resume_sec', 0),
     vol: Store.get('syt_vol', 80),
     repeat: Store.get('syt_rep', 'ALL'),
     shuffle: Store.get('syt_shf', false),
@@ -2336,6 +2335,8 @@ async function tryAutoRecoverFromSavedDir(tr) {
     Store.set('syt_disp', state.dispUsed);
     Store.set('syt_pl', state.playlist);
     Store.set('syt_idx', state.idx);
+    Store.set('syt_resume_key', state.resumeKey);
+    Store.set('syt_resume_sec', state.resumeSec);
     Store.set('syt_vol', state.vol);
     Store.set('syt_rep', state.repeat);
     Store.set('syt_shf', state.shuffle);
@@ -2358,8 +2359,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
     Store.set('syt_thumb_view', state.thumbView);
     Store.set('syt_src_filter', state.sourceFilter);
   }
-
-  let toastTimer = null;
+let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;
@@ -3151,7 +3151,8 @@ async function tryAutoRecoverFromSavedDir(tr) {
       localAudio.play().catch(() => {}); showToast('🔄 ローカル音源を自動で再読み込みしました');
     } else { updateLocalSyncBanner(); renderPlaylistUI(); }
   });
-// =========================================================
+
+  // =========================================================
   // YouTube Search & Player
   // =========================================================
   function extractYouTubeId(text) {
@@ -3269,11 +3270,38 @@ async function tryAutoRecoverFromSavedDir(tr) {
     renderLCD();
   }
 
+  function getTrackResumeKey(tr) {
+    if (!tr) return '';
+    return tr.type === 'local'
+      ? 'loc:' + (tr.localId || tr.fileName || tr.title || '')
+      : 'yt:' + (tr.videoId || tr.title || '');
+  }
+
+  function saveCurrentPlaybackPosition() {
+    if (!Array.isArray(state.playlist) || !state.playlist.length) return;
+    const tr = state.playlist[state.idx];
+    if (!tr) return;
+    const sec = Math.floor(getCurrentPlayTime() || 0);
+    state.resumeKey = getTrackResumeKey(tr);
+    state.resumeSec = sec >= 2 ? sec : 0;
+    Store.set('syt_resume_key', state.resumeKey);
+    Store.set('syt_resume_sec', state.resumeSec);
+  }
+
+  function getSavedSecForTrack(tr) {
+    if (!tr) return 0;
+    return (state.resumeKey === getTrackResumeKey(tr) && state.resumeSec > 1)
+      ? state.resumeSec
+      : 0;
+  }
+
   async function playTrackAt(origIndex, autoplay = true) {
     if (typeof clearABRepeat === 'function') clearABRepeat(true);
     if (!state.playlist.length) { showToast('プレイリストが空です。曲を追加してください'); return; }
     state.idx = (origIndex + state.playlist.length) % state.playlist.length;
     const tr = state.playlist[state.idx];
+    const savedSec = getSavedSecForTrack(tr);
+    state.resumeKey = getTrackResumeKey(tr);
     if (typeof updateMediaSession === 'function') updateMediaSession(tr);
     if (!isTrackMatchingFilter(tr)) state.sourceFilter = 'all';
     const pos = getFilteredIndices().indexOf(state.idx); if (pos !== -1) state.menuCursor = pos;
@@ -3291,6 +3319,13 @@ async function tryAutoRecoverFromSavedDir(tr) {
       }
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentObjectUrl = URL.createObjectURL(blob); localAudio.src = currentObjectUrl;
+      if (savedSec > 0) {
+        localAudio.addEventListener('loadedmetadata', () => {
+          if (isFinite(localAudio.duration) && savedSec < localAudio.duration - 1) {
+            localAudio.currentTime = savedSec;
+          }
+        }, { once: true });
+      }
       localAudio.playbackRate = state.ownedMods.includes('speed') ? state.playbackRate : 1.0;
       setupLocalAudioGraph();
       if (autoplay) {
@@ -3311,9 +3346,15 @@ async function tryAutoRecoverFromSavedDir(tr) {
     if (!ytReady || !ytPlayer) { pendingPlay = autoplay; document.getElementById('lcd-status-mid').textContent = 'LOADING YT...'; return; }
     if (autoplay) {
       document.getElementById('lcd-status-mid').textContent = 'LOADING...'; triggerFadeIn('yt');
-      ytPlayer.loadVideoById({ videoId: tr.videoId, suggestedQuality: state.videoOff ? 'small' : 'default' });
+      ytPlayer.loadVideoById({
+        videoId: tr.videoId,
+        startSeconds: savedSec,
+        suggestedQuality: state.videoOff ? 'small' : 'default'
+      });
       ytPlayer.playVideo(); state.plays++; checkAchievements(); saveState();
-    } else ytPlayer.cueVideoById(tr.videoId);
+    } else {
+      ytPlayer.cueVideoById({ videoId: tr.videoId, startSeconds: savedSec });
+    }
   }
 
   function togglePlayPause() {
@@ -3346,6 +3387,8 @@ async function tryAutoRecoverFromSavedDir(tr) {
     else { const curPos = filtered.indexOf(state.idx); playTrackAt(filtered[curPos === -1 ? filtered.length - 1 : (curPos - 1 + filtered.length) % filtered.length], true); }
   }
   function handleTrackEnded() {
+    state.resumeSec = 0;
+    Store.set('syt_resume_sec', 0);
     const filtered = getFilteredIndices(); if (!filtered.length) return;
     if (state.repeat === 'ONE') {
       if (state.activeSource === 'local') { localAudio.currentTime = 0; localAudio.play(); }
@@ -3944,8 +3987,50 @@ async function tryAutoRecoverFromSavedDir(tr) {
     else if (e.code === 'ArrowDown') { e.preventDefault(); playClick(850, 0.02, 0); changeVolume(-5); }
   });
 
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') auditAndAutoRepairLocalTracks(false); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      saveCurrentPlaybackPosition();
+    } else if (document.visibilityState === 'visible') {
+      auditAndAutoRepairLocalTracks(false);
+    }
+  });
+  window.addEventListener('pagehide', saveCurrentPlaybackPosition);
+// 1. ローカル音声の再生中保存（3秒間隔）
+let lastLocalSaveSec = -1;
+localAudio.addEventListener('timeupdate', () => {
+  if (state.activeSource !== 'local') return;
+  const sec = Math.floor(localAudio.currentTime || 0);
+  if (sec >= 2 && Math.abs(sec - lastLocalSaveSec) >= 3) {
+    lastLocalSaveSec = sec;
+    saveCurrentPlaybackPosition();
+  }
+});
 
+// 2. シークバー操作直後にも保存
+document.getElementById('seek-bar').addEventListener('click', () => {
+  setTimeout(saveCurrentPlaybackPosition, 120);
+});
+
+// 3. 起動時に保存済み曲＆秒数を復元
+(function restoreSavedTrackAndPosition() {
+  if (!Array.isArray(state.playlist) || !state.playlist.length) return;
+  if (state.resumeKey) {
+    const foundIdx = state.playlist.findIndex(t => getTrackResumeKey(t) === state.resumeKey);
+    if (foundIdx !== -1) {
+      state.idx = foundIdx;
+      const pos = getFilteredIndices().indexOf(state.idx);
+      if (pos !== -1) state.menuCursor = pos;
+    }
+  }
+  const tr = state.playlist[state.idx];
+  const savedSec = getSavedSecForTrack(tr);
+  renderLCD();
+  renderPlaylistUI();
+  if (savedSec > 0) {
+    document.getElementById('lcd-cur').textContent = fmtTime(savedSec);
+    document.getElementById('lcd-status-mid').textContent = 'RESUME ' + fmtTime(savedSec);
+  }
+})();
   // Main Ticker
   setInterval(() => {
     if (state.activeSource === 'local') {
@@ -3968,6 +4053,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
     }
     if (state.isPlaying) {
       state.playSec++; state.coinTickSec++;
+      if (state.playSec % 3 === 0) saveCurrentPlaybackPosition();
       if (state.coinTickSec >= 60) {
         state.coinTickSec = 0; const bonus = getBoostInfo().perMin; state.coins += bonus;
         showToast(`🎵 1分再生ボーナス +${bonus} COINS!`);
@@ -5056,8 +5142,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
         btn.innerHTML = `
           <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;">
             <span>${fd.name}</span><span style="color:#fde047;">${fd.price}¥</span>
- 
-</div>
+          </div>
           <div style="font-size:9.5px;color:#94a3b8;margin-top:3px;">${fd.desc}</div>
         `;
         btn.addEventListener('click', () => {
@@ -5093,7 +5178,7 @@ async function tryAutoRecoverFromSavedDir(tr) {
       document.getElementById('gp-pane-pet').style.display = isGear ? 'none' : '';
     }));
 
-renderGearOnBody();
+    renderGearOnBody();
     renderPetOnLCD();
   })();
 
@@ -5136,7 +5221,8 @@ renderGearOnBody();
       });
     }
   })();
-// =========================================================
+
+  // =========================================================
   // "← メニュー" Back Button for Hub Sub-Modals
   // =========================================================
   (function initModalBackToHub() {
@@ -5166,9 +5252,11 @@ renderGearOnBody();
       head.insertBefore(backBtn, closeBtn);
     });
   })();
-    if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
   // =========================================================
   // App Lifecycle, MediaSession & Resume Care for SONIC-YT
   // =========================================================
@@ -5181,7 +5269,7 @@ renderGearOnBody();
       );
     }
 
- function extractCurrentTrackInfo() {
+    function extractCurrentTrackInfo() {
       if (typeof state !== 'undefined' && state && Array.isArray(state.playlist) && state.playlist.length > 0) {
         const safeIdx = typeof state.idx === 'number' && state.idx >= 0 && state.idx < state.playlist.length
           ? state.idx
@@ -5240,6 +5328,7 @@ renderGearOnBody();
         navigator.mediaSession.playbackState = isNowPlaying ? 'playing' : 'paused';
       } catch (_) {}
     }
+
     function bindMediaSessionActions() {
       if (!('mediaSession' in navigator)) return;
 
@@ -5250,34 +5339,32 @@ renderGearOnBody();
       };
 
       safeSetHandler('play', () => {
-        const audio = getPrimaryAudioElement();
-        if (typeof togglePlay === 'function' && audio && audio.paused) {
-          togglePlay();
-        } else if (audio) {
-          audio.play().catch(() => {});
+        if (typeof togglePlayPause === 'function') {
+          togglePlayPause();
+        } else {
+          const audio = getPrimaryAudioElement();
+          if (audio) audio.play().catch(() => {});
         }
         syncMediaSessionMetadata();
       });
 
       safeSetHandler('pause', () => {
-        const audio = getPrimaryAudioElement();
-        if (typeof togglePlay === 'function' && audio && !audio.paused) {
-          togglePlay();
-        } else if (audio) {
-          audio.pause();
+        if (typeof togglePlayPause === 'function' && state && state.isPlaying) {
+          togglePlayPause();
+        } else {
+          const audio = getPrimaryAudioElement();
+          if (audio) audio.pause();
         }
         syncMediaSessionMetadata();
       });
 
       safeSetHandler('previoustrack', () => {
         if (typeof prevTrack === 'function') prevTrack();
-        else if (typeof playPrev === 'function') playPrev();
         syncMediaSessionMetadata();
       });
 
       safeSetHandler('nexttrack', () => {
         if (typeof nextTrack === 'function') nextTrack();
-        else if (typeof playNext === 'function') playNext();
         syncMediaSessionMetadata();
       });
 
@@ -5294,7 +5381,6 @@ renderGearOnBody();
     }
 
     function recoverUiAndAudioOnResume() {
-      // 画面復帰時に Web Audio の suspended 状態を復帰し、UIを再描画する
       try {
         if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
           audioCtx.resume().catch(() => {});
@@ -5311,12 +5397,10 @@ renderGearOnBody();
       syncMediaSessionMetadata();
     }
 
-    // オーディオ状態変化とメディアセッションを同期
     document.addEventListener('play', syncMediaSessionMetadata, true);
     document.addEventListener('pause', syncMediaSessionMetadata, true);
     document.addEventListener('loadedmetadata', syncMediaSessionMetadata, true);
 
-    // アプリ復帰・画面ロック解除・pageshow 時のケア
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         recoverUiAndAudioOnResume();
@@ -5337,6 +5421,7 @@ renderGearOnBody();
     setInterval(syncMediaSessionMetadata, 1500);
     syncMediaSessionMetadata();
   })();
+
   requestPersistentStorage();
   openAudioDB().then(() => auditAndAutoRepairLocalTracks(true));
   initBatteryMonitor();
@@ -5348,6 +5433,13 @@ renderGearOnBody();
   renderPlaylistUI();
   updateLcdViewMode();
   updateVibrateUI();
+  (function restoreSavedPositionPreview() {
+    const tr = state.playlist[state.idx];
+    const savedSec = getSavedSecForTrack(tr);
+    if (savedSec > 0) {
+      document.getElementById('lcd-cur').textContent = fmtTime(savedSec);
+    }
+  })();
 })();
 </script>
 
