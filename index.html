@@ -220,6 +220,7 @@
   .yt-stage.video-visible { opacity: 1; pointer-events: auto; z-index: 15; }
   .yt-stage.video-off-hidden { opacity: 0.005 !important; pointer-events: none !important; z-index: 1 !important; }
   .yt-stage iframe, .yt-stage #yt-player { width: 100% !important; height: 100% !important; border: 0; }
+  .yt-stage #local-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
   .lcd-glare {
     position: absolute; inset: 0;
     background:
@@ -1365,6 +1366,7 @@
           <canvas class="lcd-fx-canvas" id="lcd-fx-canvas" width="270" height="186"></canvas>
           <div class="yt-stage" id="yt-stage">
             <div id="yt-player"></div>
+            <video id="local-video" playsinline webkit-playsinline preload="metadata" style="display:none;"></video>
           </div>
           <div class="lcd-glare"></div>
 
@@ -1544,8 +1546,8 @@
     <div class="quick-add-row">
       <button type="button" class="url-add-only-btn" id="btn-add-url-only">＋ URLを再生せず追加</button>
       <label class="local-upload-bar" id="local-drop-zone">
-        <span>📁 端末の曲を追加(再生せず)</span>
-        <input type="file" id="local-file-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden>
+        <span>📁 端末の曲・動画を追加(再生せず)</span>
+        <input type="file" id="local-file-input" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.mp4,.webm,.mov,.m4v,.mkv" multiple hidden>
       </label>
     </div>
 
@@ -1554,7 +1556,7 @@
       <div class="local-sync-info" id="local-sync-info">ローカル音源を確認中...</div>
       <button type="button" class="local-sync-btn" id="btn-local-sync">🔄 曲を更新/同期</button>
     </div>
-    <input type="file" id="local-relink-input" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac" multiple hidden>
+    <input type="file" id="local-relink-input" accept="audio/*,video/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.mp4,.webm,.mov,.m4v,.mkv" multiple hidden>
 
     <div class="search-results" id="search-results"></div>
 
@@ -1768,7 +1770,7 @@
           <div class="guide-sec-title">🎵 曲の追加 ＆ プレイリスト</div>
           <div class="guide-list">
             <div class="guide-row"><span class="guide-key">🔍 検索</span><span>YouTubeの曲名検索、またはURLを貼って追加</span></div>
-            <div class="guide-row"><span class="guide-key">📁 端末の曲</span><span>MP3 / M4A / WAV / OGG / FLAC等をオフライン保存</span></div>
+            <div class="guide-row"><span class="guide-key">📁 端末の曲</span><span>MP3等の音声＋MP4 / WebM / MOV等の動画をオフライン保存（動画はLCDに表示、DISPで表示切替）</span></div>
             <div class="guide-row"><span class="guide-key">↕ 並び替え</span><span>ドラッグ（⋮⋮）や ▲▼ で曲順を自由に変更</span></div>
             <div class="guide-row"><span class="guide-key">絞り込み</span><span>「すべて / ローカルのみ / YTのみ」で再生対象を切替</span></div>
           </div>
@@ -1901,6 +1903,8 @@
 (() => {
   const LCD_PAGE_SIZE = 5;
   const AUDIO_EXT_RE = /\.(mp3|m4a|wav|ogg|flac|aac|opus)$/i;
+  const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|mkv|ogv)$/i;
+  const MEDIA_EXT_RE = /\.(mp3|m4a|wav|ogg|flac|aac|opus|mp4|webm|mov|m4v|mkv|ogv)$/i;
   const SPEED_STEPS = [1.0, 1.25, 1.5, 0.75, 0.85];
   const SLEEP_STEPS = [0, 15, 30, 60];
   const BOOST_TABLE = [
@@ -2055,7 +2059,7 @@
     if (!dirHandle || depth > 2) return out;
     try {
       for await (const [, entry] of dirHandle.entries()) {
-        if (entry.kind === 'file' && AUDIO_EXT_RE.test(entry.name)) {
+        if (entry.kind === 'file' && MEDIA_EXT_RE.test(entry.name)) {
           try { const f = await entry.getFile(); if (f && f.size > 0) out.push(f); } catch (e) {}
         } else if (entry.kind === 'directory' && depth < 2) {
           await collectAudioFilesFromDirHandle(entry, out, depth + 1);
@@ -2438,6 +2442,16 @@ let toastTimer = null;
   // =========================================================
   let audioCtx = null;
   const localAudio = document.getElementById('local-audio');
+  const localVideo = document.getElementById('local-video');
+  let currentVideoObjectUrl = null;
+  function isVideoFile(fileOrTrack) {
+    if (!fileOrTrack) return false;
+    if (fileOrTrack.mediaKind === 'video') return true;
+    if (fileOrTrack.mediaKind === 'audio') return false;
+    const name = fileOrTrack.fileName || fileOrTrack.name || '';
+    const mime = (fileOrTrack.type && fileOrTrack.type.includes('/')) ? fileOrTrack.type : '';
+    return mime.startsWith('video/') || VIDEO_EXT_RE.test(name);
+  }
   let localSourceNode = null, analyserNode = null, bassFilter = null, midFilter = null, trebleFilter = null, freqData = null;
   let currentObjectUrl = null;
   let fadeInterval = null;
@@ -2481,17 +2495,20 @@ let toastTimer = null;
     clearInterval(fadeInterval);
     if (!state.ownedMods.includes('fade') || !state.fadeEnabled || state.vol <= 0) {
       localAudio.volume = state.vol / 100;
+      try { localVideo.volume = state.vol / 100; } catch (e) {}
       if (ytReady && ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(state.vol);
       return;
     }
     let step = 0;
     const totalSteps = 16;
     if (sourceType === 'local') localAudio.volume = 0;
+    else if (sourceType === 'video') { try { localVideo.volume = 0; } catch (e) {} }
     else if (ytReady && ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(0);
     fadeInterval = setInterval(() => {
       step++;
       const curVol = Math.round((state.vol * step) / totalSteps);
       if (sourceType === 'local') localAudio.volume = curVol / 100;
+      else if (sourceType === 'video') { try { localVideo.volume = curVol / 100; } catch (e) {} }
       else if (ytReady && ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(curVol);
       if (step >= totalSteps) clearInterval(fadeInterval);
     }, 80);
@@ -2500,6 +2517,7 @@ let toastTimer = null;
   function applyPlaybackRate() {
     const rate = state.ownedMods.includes('speed') ? state.playbackRate : 1.0;
     try { localAudio.playbackRate = rate; } catch (e) {}
+    try { localVideo.playbackRate = rate; } catch (e) {}
     try { if (ytReady && ytPlayer && ytPlayer.setPlaybackRate) ytPlayer.setPlaybackRate(rate); } catch (e) {}
     renderModBar();
     renderLCD();
@@ -3101,16 +3119,17 @@ let toastTimer = null;
 
   async function handleLocalFiles(fileList, options = {}) {
     const { updateOnly = false, targetTrackIdx = null } = options;
-    const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || AUDIO_EXT_RE.test(f.name));
-    if (!files.length) { showToast('音声ファイル（MP3 / M4A / WAV等）を選択してください'); return; }
+    const files = Array.from(fileList || []).filter(f => f.type.startsWith('audio/') || f.type.startsWith('video/') || MEDIA_EXT_RE.test(f.name));
+    if (!files.length) { showToast('音声・動画ファイル（MP3 / MP4 / WebM等）を選択してください'); return; }
     const prevFilteredLen = getFilteredIndices().length, firstNewIdx = state.playlist.length;
     let addedCount = 0, updatedCount = 0;
     if (targetTrackIdx !== null && files.length === 1 && state.playlist[targetTrackIdx] && state.playlist[targetTrackIdx].type === 'local') {
       const tr = state.playlist[targetTrackIdx], file = files[0], extMatch = file.name.match(/\.([a-zA-Z0-9]+)$/);
       const res = await saveLocalFileStable(tr.localId, file, { fileName: file.name });
       if (res.ok) {
-        tr.fileName = file.name; tr.format = extMatch ? extMatch[1].toUpperCase().slice(0, 4) : (tr.format || 'AUDIO');
-        tr.artist = `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`;
+        tr.fileName = file.name; tr.mediaKind = isVideoFile(file) ? 'video' : 'audio';
+        tr.format = extMatch ? extMatch[1].toUpperCase().slice(0, 4) : (tr.format || (tr.mediaKind === 'video' ? 'MP4' : 'AUDIO'));
+        tr.artist = `${tr.mediaKind === 'video' ? 'VIDEO' : 'LOCAL'} • ${(res.size / (1024 * 1024)).toFixed(1)}MB`;
         saveState(); renderPlaylistUI(); renderLCD(); playClick(1200, 0.03, 18); showToast(`🔄 「${tr.title}」を更新しました！`); playTrackAt(targetTrackIdx, true);
       }
       return;
@@ -3121,13 +3140,13 @@ let toastTimer = null;
       const existing = state.playlist.find(t => t.type === 'local' && (normalizeTrackKey(t.fileName) === key || normalizeTrackKey(t.title) === key));
       if (existing) {
         const res = await saveLocalFileStable(existing.localId, file, { fileName: file.name });
-        if (res.ok) { existing.fileName = file.name; existing.format = format; existing.artist = `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`; updatedCount++; }
+        if (res.ok) { existing.fileName = file.name; existing.mediaKind = isVideoFile(file) ? 'video' : 'audio'; existing.format = format; existing.artist = `${existing.mediaKind === 'video' ? 'VIDEO' : 'LOCAL'} • ${(res.size / (1024 * 1024)).toFixed(1)}MB`; updatedCount++; }
         continue;
       }
       if (updateOnly) continue;
       const localId = 'loc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
       const res = await saveLocalFileStable(localId, file, { fileName: file.name });
-      if (res.ok) { state.playlist.push({ type: 'local', localId, fileName: file.name, title: cleanName, artist: `LOCAL • ${(res.size / (1024 * 1024)).toFixed(1)}MB`, format }); state.localAdds++; addedCount++; }
+      if (res.ok) { const mediaKind = isVideoFile(file) ? 'video' : 'audio'; state.playlist.push({ type: 'local', mediaKind, localId, fileName: file.name, title: cleanName, artist: `${mediaKind === 'video' ? 'VIDEO' : 'LOCAL'} • ${(res.size / (1024 * 1024)).toFixed(1)}MB`, format }); state.localAdds++; addedCount++; }
     }
     if (prevFilteredLen === 0 && addedCount > 0 && (state.sourceFilter === 'all' || state.sourceFilter === 'local')) state.idx = firstNewIdx;
     saveState(); checkAchievements(); renderPlaylistUI(); renderLCD(); playClick(1160, 0.025, 18);
@@ -3147,7 +3166,7 @@ let toastTimer = null;
       window.showDirectoryPicker({ mode: 'read' }).then(async (dirHandle) => {
         await saveSyncedDirHandle(dirHandle);
         const files = await collectAudioFilesFromDirHandle(dirHandle);
-        if (files.length) await handleLocalFiles(files, { updateOnly: false }); else showToast('フォルダ内に音声ファイルが見つかりませんでした');
+        if (files.length) await handleLocalFiles(files, { updateOnly: false }); else showToast('フォルダ内に音声・動画ファイルが見つかりませんでした');
       }).catch((e) => { if (!e || e.name !== 'AbortError') { pendingRelinkTrackIdx = null; relinkInput.click(); } });
     } else { pendingRelinkTrackIdx = null; relinkInput.click(); }
   });
@@ -3160,6 +3179,9 @@ let toastTimer = null;
   localAudio.addEventListener('play', () => { if (state.activeSource === 'local') { localRecoverRetried = false; state.isPlaying = true; document.getElementById('lcd-status-mid').textContent = state.dspMode === 'flat' ? 'LOCAL PLAY' : `DSP: ${state.dspMode.toUpperCase()}`; renderLCD(); } });
   localAudio.addEventListener('pause', () => { if (state.activeSource === 'local') { state.isPlaying = false; document.getElementById('lcd-status-mid').textContent = 'PAUSED'; renderLCD(); } });
   localAudio.addEventListener('ended', () => { if (state.activeSource === 'local') handleTrackEnded(); });
+  localVideo.addEventListener('play', () => { if (state.activeSource === 'video') { localRecoverRetried = false; state.isPlaying = true; document.getElementById('lcd-status-mid').textContent = 'VIDEO PLAY'; renderLCD(); } });
+  localVideo.addEventListener('pause', () => { if (state.activeSource === 'video') { state.isPlaying = false; document.getElementById('lcd-status-mid').textContent = 'PAUSED'; renderLCD(); } });
+  localVideo.addEventListener('ended', () => { if (state.activeSource === 'video') handleTrackEnded(); });
   localAudio.addEventListener('error', async () => {
     if (state.activeSource !== 'local' || localRecoverRetried) return;
     localRecoverRetried = true;
@@ -3289,6 +3311,7 @@ let toastTimer = null;
   function stopAllPlayback() {
     clearInterval(fadeInterval); state.isPlaying = false; state.activeSource = 'none';
     try { localAudio.pause(); } catch (e) {}
+    try { localVideo.pause(); localVideo.style.display = 'none'; } catch (e) {}
     try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
     renderLCD();
   }
@@ -3332,14 +3355,35 @@ let toastTimer = null;
 
     if (tr.type === 'local') {
       try { if (ytReady && ytPlayer && ytPlayer.pauseVideo) ytPlayer.pauseVideo(); } catch (e) {}
-      state.activeSource = 'local'; localRecoverRetried = false;
-      if (state.videoVisible) { state.videoVisible = false; updateLcdViewMode(); }
+      const isVideo = isVideoFile(tr);
+      state.activeSource = isVideo ? 'video' : 'local'; localRecoverRetried = false;
+      state.videoVisible = isVideo && !state.videoOff; updateLcdViewMode();
       document.getElementById('lcd-status-mid').textContent = 'LOADING FILE...';
       const blob = await loadLocalBlob(tr.localId, tr);
       if (!blob) {
         document.getElementById('lcd-status-mid').textContent = 'NEED RELINK'; updateLocalSyncBanner(); renderPlaylistUI(); pendingRelinkTrackIdx = state.idx;
-        showToast('⚠ 音声ファイル未検出：「🔄 自動復旧する」または曲タップで更新できます'); return;
+        showToast('⚠ ファイル未検出：「🔄 自動復旧する」または曲タップで更新できます'); return;
       }
+      if (isVideo) {
+        try { localAudio.pause(); localAudio.removeAttribute('src'); } catch (e) {}
+        if (currentVideoObjectUrl) URL.revokeObjectURL(currentVideoObjectUrl);
+        currentVideoObjectUrl = URL.createObjectURL(blob);
+        localVideo.src = currentVideoObjectUrl;
+        localVideo.style.display = 'block';
+        localVideo.volume = state.vol / 100;
+        localVideo.playbackRate = state.ownedMods.includes('speed') ? state.playbackRate : 1.0;
+        if (savedSec > 0) {
+          localVideo.addEventListener('loadedmetadata', () => {
+            if (isFinite(localVideo.duration) && savedSec < localVideo.duration - 1) localVideo.currentTime = savedSec;
+          }, { once: true });
+        }
+        if (autoplay) {
+          triggerFadeIn('video');
+          localVideo.play().then(() => { state.plays++; checkAchievements(); saveState(); }).catch(() => showToast('もう一度 ▶ ボタンを押して再生してください'));
+        }
+        return;
+      }
+      try { localVideo.pause(); localVideo.style.display = 'none'; } catch (e) {}
       if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
       currentObjectUrl = URL.createObjectURL(blob); localAudio.src = currentObjectUrl;
       if (savedSec > 0) {
@@ -3359,6 +3403,7 @@ let toastTimer = null;
     }
 
     try { localAudio.pause(); } catch (e) {}
+    try { localVideo.pause(); localVideo.style.display = 'none'; } catch (e) {}
     state.activeSource = 'yt'; updateLcdViewMode();
     if (!tr.videoId) {
       document.getElementById('lcd-status-mid').textContent = 'RESOLVING ID...';
@@ -3386,7 +3431,11 @@ let toastTimer = null;
     if (!filtered.includes(state.idx)) { playTrackAt(filtered[0], true); return; }
     const tr = state.playlist[state.idx];
     if (tr.type === 'local') {
-      if (state.activeSource !== 'local' || !localAudio.src || localAudio.error) playTrackAt(state.idx, true);
+      if (isVideoFile(tr)) {
+        if (state.activeSource !== 'video' || !localVideo.src || localVideo.error) playTrackAt(state.idx, true);
+        else if (localVideo.paused) { triggerFadeIn('video'); localVideo.play().catch(() => playTrackAt(state.idx, true)); }
+        else localVideo.pause();
+      } else if (state.activeSource !== 'local' || !localAudio.src || localAudio.error) playTrackAt(state.idx, true);
       else if (localAudio.paused) { ensureAudioCtx(); triggerFadeIn('local'); localAudio.play().catch(() => playTrackAt(state.idx, true)); }
       else localAudio.pause();
       return;
@@ -3406,6 +3455,7 @@ let toastTimer = null;
   function prevTrack() {
     const filtered = getFilteredIndices(); if (!filtered.length) { showToast(getFilterEmptyMsg()); return; }
     if (state.activeSource === 'local' && localAudio.currentTime > 4) localAudio.currentTime = 0;
+    else if (state.activeSource === 'video' && localVideo.currentTime > 4) localVideo.currentTime = 0;
     else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getCurrentTime && ytPlayer.getCurrentTime() > 4) ytPlayer.seekTo(0, true);
     else { const curPos = filtered.indexOf(state.idx); playTrackAt(filtered[curPos === -1 ? filtered.length - 1 : (curPos - 1 + filtered.length) % filtered.length], true); }
   }
@@ -3415,6 +3465,7 @@ let toastTimer = null;
     const filtered = getFilteredIndices(); if (!filtered.length) return;
     if (state.repeat === 'ONE') {
       if (state.activeSource === 'local') { localAudio.currentTime = 0; localAudio.play(); }
+      else if (state.activeSource === 'video') { localVideo.currentTime = 0; localVideo.play(); }
       else if (ytReady && ytPlayer) { ytPlayer.seekTo(0, true); ytPlayer.playVideo(); }
     } else {
       const curPos = filtered.indexOf(state.idx);
@@ -3424,7 +3475,7 @@ let toastTimer = null;
   }
   function changeVolume(delta) {
     clearInterval(fadeInterval); state.vol = Math.max(0, Math.min(100, state.vol + delta));
-    localAudio.volume = state.vol / 100; if (ytReady && ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(state.vol);
+    localAudio.volume = state.vol / 100; try { localVideo.volume = state.vol / 100; } catch (e) {} if (ytReady && ytPlayer && ytPlayer.setVolume) ytPlayer.setVolume(state.vol);
     saveState(); renderLCD();
   }
 
@@ -3512,11 +3563,13 @@ let toastTimer = null;
   }
   function getCurrentPlayTime() {
     if (state.activeSource === 'local') return localAudio.currentTime || 0;
+    if (state.activeSource === 'video') return localVideo.currentTime || 0;
     if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getCurrentTime) return ytPlayer.getCurrentTime() || 0;
     return 0;
   }
   function seekToTime(sec) {
     if (state.activeSource === 'local') localAudio.currentTime = sec;
+    else if (state.activeSource === 'video') localVideo.currentTime = sec;
     else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.seekTo) ytPlayer.seekTo(sec, true);
   }
   function cycleABRepeat() {
@@ -3568,6 +3621,8 @@ let toastTimer = null;
     playClick(1040, 0.02, 12);
     if (state.activeSource === 'local' && isFinite(localAudio.duration) && localAudio.duration > 0) {
       localAudio.currentTime = Math.max(0, Math.min(localAudio.duration, localAudio.currentTime + sec));
+    } else if (state.activeSource === 'video' && isFinite(localVideo.duration) && localVideo.duration > 0) {
+      localVideo.currentTime = Math.max(0, Math.min(localVideo.duration, localVideo.currentTime + sec));
     } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getCurrentTime) {
       const cur = ytPlayer.getCurrentTime() || 0, dur = ytPlayer.getDuration ? ytPlayer.getDuration() : 0;
       ytPlayer.seekTo(Math.max(0, dur ? Math.min(dur, cur + sec) : cur + sec), true);
@@ -3593,7 +3648,7 @@ let toastTimer = null;
       if (state.videoOff) { state.thumbView = !state.thumbView; state.dispUsed = true; checkAchievements(); saveState(); updateLcdViewMode(); showToast(state.thumbView ? '🖼 サムネイル表示モード' : '📟 EQ / LCD表示モード'); return; }
       if (state.activeSource === 'local') { showToast('📁 ローカル楽曲再生中はLCD専用モードです'); return; }
       state.videoVisible = !state.videoVisible; updateLcdViewMode();
-      if (state.videoVisible) { state.dispUsed = true; checkAchievements(); saveState(); showToast('📺 ミニ映像モード ON'); } else showToast('📟 LCD表示モード');
+      if (state.videoVisible) { state.dispUsed = true; checkAchievements(); saveState(); showToast(state.activeSource === 'video' ? '🎬 動画表示 ON' : '📺 ミニ映像モード ON'); } else showToast('📟 LCD表示モード');
     },
     () => { if (!guardHold()) cycleSleepTimerFromPlayer(); }
   );
@@ -3623,6 +3678,7 @@ let toastTimer = null;
     const rect = e.currentTarget.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
     if (state.activeSource === 'local' && isFinite(localAudio.duration) && localAudio.duration > 0) localAudio.currentTime = localAudio.duration * ratio;
+    else if (state.activeSource === 'video' && isFinite(localVideo.duration) && localVideo.duration > 0) localVideo.currentTime = localVideo.duration * ratio;
     else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getDuration) { const d = ytPlayer.getDuration(); if (d) ytPlayer.seekTo(d * ratio, true); }
   });
   document.getElementById('hold-switch').addEventListener('click', () => { state.hold = !state.hold; document.getElementById('hold-switch').classList.toggle('locked', state.hold); playClick(state.hold ? 650 : 1250, 0.028, state.hold ? [18, 28, 18] : 18); showToast(state.hold ? '🔒 HOLD ON' : '🔓 HOLD OFF'); });
@@ -4020,6 +4076,14 @@ let toastTimer = null;
   window.addEventListener('pagehide', saveCurrentPlaybackPosition);
 // 1. ローカル音声の再生中保存（3秒間隔）
 let lastLocalSaveSec = -1;
+localVideo.addEventListener('timeupdate', () => {
+  if (state.activeSource !== 'video') return;
+  const sec = Math.floor(localVideo.currentTime || 0);
+  if (sec >= 2 && Math.abs(sec - lastLocalSaveSec) >= 3) {
+    lastLocalSaveSec = sec;
+    saveCurrentPlaybackPosition();
+  }
+});
 localAudio.addEventListener('timeupdate', () => {
   if (state.activeSource !== 'local') return;
   const sec = Math.floor(localAudio.currentTime || 0);
@@ -4059,6 +4123,11 @@ document.getElementById('seek-bar').addEventListener('click', () => {
     if (state.activeSource === 'local') {
       state.isPlaying = !localAudio.paused && !localAudio.ended;
       const cur = localAudio.currentTime || 0, dur = isFinite(localAudio.duration) ? localAudio.duration : 0;
+      document.getElementById('lcd-cur').textContent = fmtTime(cur); document.getElementById('lcd-dur').textContent = fmtTime(dur);
+      document.getElementById('seek-fill').style.width = dur > 0 ? ((cur / dur) * 100) + '%' : '0%';
+    } else if (state.activeSource === 'video') {
+      state.isPlaying = !localVideo.paused && !localVideo.ended;
+      const cur = localVideo.currentTime || 0, dur = isFinite(localVideo.duration) ? localVideo.duration : 0;
       document.getElementById('lcd-cur').textContent = fmtTime(cur); document.getElementById('lcd-dur').textContent = fmtTime(dur);
       document.getElementById('seek-fill').style.width = dur > 0 ? ((cur / dur) * 100) + '%' : '0%';
     } else if (state.activeSource === 'yt' && ytReady && ytPlayer && ytPlayer.getPlayerState) {
@@ -4215,6 +4284,16 @@ document.getElementById('seek-bar').addEventListener('click', () => {
     state.playlist = activeObj.tracks || [];
     if (state.idx >= state.playlist.length) state.idx = 0;
   }
+  function clearResumePosition() {
+    state.resumeKey = ''; state.resumeSec = 0;
+    Store.set('syt_resume_key', ''); Store.set('syt_resume_sec', 0);
+  }
+  // マルチプレイリスト初期化後、レジューム対象が現在のリストに無ければ古い秒数を捨てる
+  if (state.resumeKey) {
+    const resumeIdx = state.playlist.findIndex(t => getTrackResumeKey(t) === state.resumeKey);
+    if (resumeIdx === -1) clearResumePosition();
+    else { state.idx = resumeIdx; state.menuCursor = Math.max(0, getFilteredIndices().indexOf(state.idx)); }
+  }
 
   const _origSaveState = saveState;
   saveState = function () {
@@ -4236,13 +4315,16 @@ document.getElementById('seek-bar').addEventListener('click', () => {
       btn.addEventListener('click', () => {
         if (pl.id === multiPl.activeId) return;
         playClick(1120, 0.025, 14);
+        saveCurrentPlaybackPosition();
         const prev = multiPl.lists.find(l => l.id === multiPl.activeId);
         if (prev) prev.tracks = state.playlist;
         multiPl.activeId = pl.id;
         state.playlist = pl.tracks || [];
         state.idx = 0;
         state.menuCursor = 0;
-        stopAllPlayback();
+        clearResumePosition();
+        state.videoVisible = false;
+        stopAllPlayback(); updateLcdViewMode();
         saveState();
         renderMultiPlaylistBar();
         renderPlaylistUI();
@@ -4261,10 +4343,14 @@ document.getElementById('seek-bar').addEventListener('click', () => {
     if (prev) prev.tracks = state.playlist;
     const newPl = { id: 'pl_' + Date.now(), name: name.trim().slice(0, 16), tracks: [] };
     multiPl.lists.push(newPl);
+    saveCurrentPlaybackPosition();
     multiPl.activeId = newPl.id;
     state.playlist = newPl.tracks;
     state.idx = 0;
-    stopAllPlayback();
+    state.menuCursor = 0;
+    clearResumePosition();
+    state.videoVisible = false;
+    stopAllPlayback(); updateLcdViewMode();
     saveState();
     renderMultiPlaylistBar();
     renderPlaylistUI();
@@ -4288,10 +4374,14 @@ document.getElementById('seek-bar').addEventListener('click', () => {
     const cur = multiPl.lists.find(l => l.id === multiPl.activeId);
     if (!cur || !confirm(`プレイリスト「${cur.name}」を削除しますか？`)) return;
     multiPl.lists = multiPl.lists.filter(l => l.id !== multiPl.activeId);
+    saveCurrentPlaybackPosition();
     multiPl.activeId = multiPl.lists[0].id;
     state.playlist = multiPl.lists[0].tracks || [];
     state.idx = 0;
-    stopAllPlayback();
+    state.menuCursor = 0;
+    clearResumePosition();
+    state.videoVisible = false;
+    stopAllPlayback(); updateLcdViewMode();
     saveState();
     renderMultiPlaylistBar();
     renderPlaylistUI();
